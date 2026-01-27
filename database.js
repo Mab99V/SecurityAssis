@@ -77,7 +77,7 @@ function inicializarBaseDeDatos(callback) {
       // Ignorar error si la columna ya existe
     });
 
-    // Tabla de asistencia
+    // Tabla de asistencia (permite múltiples registros por día para horarios con comida)
     db.run(`CREATE TABLE IF NOT EXISTS asistencia (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       empleado_id INTEGER NOT NULL,
@@ -86,8 +86,13 @@ function inicializarBaseDeDatos(callback) {
       hora_salida TEXT,
       minutos_retardo INTEGER DEFAULT 0,
       minutos_extra INTEGER DEFAULT 0,
+      tipo_registro TEXT DEFAULT 'normal',
       FOREIGN KEY(empleado_id) REFERENCES empleados(id) ON DELETE CASCADE
     )`);
+    
+    // Agregar columna tipo_registro si no existe (migración)
+    // tipo_registro puede ser: 'entrada_inicial', 'salida_comida', 'entrada_comida', 'salida_final'
+    db.run(`ALTER TABLE asistencia ADD COLUMN tipo_registro TEXT DEFAULT 'normal'`, () => {});
     
     // Agregar columnas de horario si no existen (migración)
     db.run(`ALTER TABLE empleados ADD COLUMN hora_entrada_esperada TEXT DEFAULT '09:00'`, () => {});
@@ -101,6 +106,42 @@ function inicializarBaseDeDatos(callback) {
     // Actualizar horarios de empleados existentes que no tengan valores
     db.run(`UPDATE empleados SET hora_entrada_esperada = '09:00', hora_salida_esperada = '17:00', tolerancia_minutos = 10 
             WHERE hora_entrada_esperada IS NULL OR hora_salida_esperada IS NULL OR tolerancia_minutos IS NULL`, () => {});
+
+    // Tabla de horarios (para múltiples horarios: mañana, tarde, noche, etc.)
+    db.run(`CREATE TABLE IF NOT EXISTS horarios (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      nombre TEXT NOT NULL UNIQUE,
+      hora_entrada TEXT NOT NULL,
+      hora_salida TEXT NOT NULL,
+      tolerancia_minutos INTEGER DEFAULT 10,
+      descripcion TEXT,
+      activo INTEGER DEFAULT 1,
+      tiene_comida INTEGER DEFAULT 0,
+      hora_salida_comida TEXT,
+      hora_entrada_comida TEXT
+    )`);
+    
+    // Agregar columnas de comida si no existen (migración)
+    db.run(`ALTER TABLE horarios ADD COLUMN tiene_comida INTEGER DEFAULT 0`, () => {});
+    db.run(`ALTER TABLE horarios ADD COLUMN hora_salida_comida TEXT`, () => {});
+    db.run(`ALTER TABLE horarios ADD COLUMN hora_entrada_comida TEXT`, () => {});
+
+    // Tabla de asignaciones de turnos (rotación semanal/mensual)
+    db.run(`CREATE TABLE IF NOT EXISTS asignaciones_turnos (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      empleado_id INTEGER NOT NULL,
+      horario_id INTEGER NOT NULL,
+      fecha_inicio TEXT NOT NULL,
+      fecha_fin TEXT,
+      activo INTEGER DEFAULT 1,
+      FOREIGN KEY(empleado_id) REFERENCES empleados(id) ON DELETE CASCADE,
+      FOREIGN KEY(horario_id) REFERENCES horarios(id) ON DELETE CASCADE
+    )`);
+
+    // Índices para asignaciones
+    db.run("CREATE INDEX IF NOT EXISTS idx_asignaciones_empleado ON asignaciones_turnos(empleado_id)");
+    db.run("CREATE INDEX IF NOT EXISTS idx_asignaciones_fecha ON asignaciones_turnos(fecha_inicio, fecha_fin)");
+    db.run("CREATE INDEX IF NOT EXISTS idx_asignaciones_activo ON asignaciones_turnos(activo)");
 
     // Tabla de días laborales
     db.run(`CREATE TABLE IF NOT EXISTS dias_laborales (
@@ -182,6 +223,61 @@ function inicializarBaseDeDatos(callback) {
       }
     });
   });
+}
+
+// Función para obtener el horario de un empleado según la fecha
+// Prioridad: 1) Asignación activa en asignaciones_turnos, 2) Horario por defecto del empleado
+function obtenerHorarioEmpleadoPorFecha(empleadoId, fecha, callback) {
+  // Primero buscar si hay una asignación activa para esta fecha
+  db.get(
+    `SELECT h.hora_entrada, h.hora_salida, h.tolerancia_minutos, h.tiene_comida, 
+            h.hora_salida_comida, h.hora_entrada_comida, e.area
+     FROM asignaciones_turnos a
+     JOIN horarios h ON a.horario_id = h.id
+     JOIN empleados e ON a.empleado_id = e.id
+     WHERE a.empleado_id = ? 
+       AND a.activo = 1
+       AND h.activo = 1
+       AND a.fecha_inicio <= ?
+       AND (a.fecha_fin IS NULL OR a.fecha_fin >= ?)
+     ORDER BY a.fecha_inicio DESC
+     LIMIT 1`,
+    [empleadoId, fecha, fecha],
+    (err, asignacion) => {
+      if (err) return callback(err);
+      
+      if (asignacion) {
+        // Usar horario de la asignación activa
+        return callback(null, {
+          hora_entrada_esperada: asignacion.hora_entrada,
+          hora_salida_esperada: asignacion.hora_salida,
+          tolerancia_minutos: asignacion.tolerancia_minutos,
+          tiene_comida: asignacion.tiene_comida || 0,
+          hora_salida_comida: asignacion.hora_salida_comida,
+          hora_entrada_comida: asignacion.hora_entrada_comida,
+          area: asignacion.area
+        });
+      }
+      
+      // Si no hay asignación activa, usar el horario por defecto del empleado
+      db.get(
+        `SELECT hora_entrada_esperada, hora_salida_esperada, tolerancia_minutos, area 
+         FROM empleados WHERE id = ?`,
+        [empleadoId],
+        (err, horario) => {
+          if (err) return callback(err);
+          if (!horario) {
+            horario = { hora_entrada_esperada: '09:00', hora_salida_esperada: '17:00', tolerancia_minutos: 10, area: '', tiene_comida: 0 };
+          } else {
+            horario.tiene_comida = 0;
+            horario.hora_salida_comida = null;
+            horario.hora_entrada_comida = null;
+          }
+          callback(null, horario);
+        }
+      );
+    }
+  );
 }
 
 // Verificar estado del día
@@ -372,171 +468,221 @@ function registrarAsistencia(empleado, callback) {
     }
     console.log('[DB] Día abierto, procediendo a registrar asistencia');
 
-    // Obtener horario del empleado y área
-    db.get(
-      `SELECT hora_entrada_esperada, hora_salida_esperada, tolerancia_minutos, area 
-       FROM empleados WHERE id = ?`,
-      [empleado.id],
-      (err, horario) => {
-        if (err) return callback(err);
-        if (!horario) {
-          horario = { hora_entrada_esperada: '09:00', hora_salida_esperada: '17:00', tolerancia_minutos: 10, area: '' };
-        }
-        // Actualizar el área del empleado con la de la base de datos
-        empleado.area = horario.area || empleado.area;
+    // Obtener horario del empleado según la fecha (prioridad: asignación activa > horario por defecto)
+    obtenerHorarioEmpleadoPorFecha(empleado.id, fecha, (err, horario) => {
+      if (err) return callback(err);
+      if (!horario) {
+        horario = { hora_entrada_esperada: '09:00', hora_salida_esperada: '17:00', tolerancia_minutos: 10, area: '' };
+      }
+      // Actualizar el área del empleado con la de la base de datos
+      empleado.area = horario.area || empleado.area;
+      
+      const tieneComida = horario.tiene_comida === 1;
+      const horaSalidaComida = horario.hora_salida_comida;
+      const horaEntradaComida = horario.hora_entrada_comida;
 
-        // Verificar registros existentes y evitar duplicados muy recientes
-        db.get(
-          `SELECT COUNT(*) as conteo, 
-                  MIN(hora_entrada) as primera_entrada,
-                  MAX(CASE WHEN hora_salida IS NOT NULL THEN hora_salida END) as ultima_salida,
-                  MAX(hora_entrada) as ultima_entrada,
-                  MAX(hora_salida) as ultima_salida_completa
-           FROM asistencia 
-           WHERE empleado_id = ? AND fecha = ?`,
-          [empleado.id, fecha],
-          (err, row) => {
-            if (err) return callback(err);
-
-            // Verificar si hay un registro muy reciente (últimos 30 segundos)
-            if (row.ultima_entrada) {
-              const [horaEntrada, minEntrada, segEntrada] = row.ultima_entrada.split(':').map(Number);
-              const ahora = new Date();
-              const ahoraSegundos = ahora.getHours() * 3600 + ahora.getMinutes() * 60 + ahora.getSeconds();
-              const entradaSegundos = horaEntrada * 3600 + minEntrada * 60 + segEntrada;
-              const diferenciaSegundos = ahoraSegundos - entradaSegundos;
-              
-              // Si la diferencia es negativa, podría ser porque pasó la medianoche, calcular correctamente
-              const diferenciaReal = diferenciaSegundos < 0 ? diferenciaSegundos + 86400 : diferenciaSegundos;
-              
-              if (diferenciaReal < 30 && diferenciaReal >= 0) {
-                return callback(null, {
-                  error: "Registro duplicado",
-                  detail: `Ya se registró una entrada hace ${Math.ceil(diferenciaReal)} segundos. Espere al menos 30 segundos antes de escanear nuevamente.`
-                });
-              }
-            }
-
-            if (row.conteo === 0) {
-              // Calcular retardo en la entrada
-              const resultadoRetardo = calcularRetardo(
-                horaSinSegundos,
-                horario.hora_entrada_esperada,
-                horario.tolerancia_minutos
-              );
-
-              // Registrar entrada
-              db.run(
-                `INSERT INTO asistencia (empleado_id, fecha, hora_entrada, minutos_retardo) 
-                 VALUES (?, ?, ?, ?)`,
-                [empleado.id, fecha, hora, resultadoRetardo.minutosRetardo],
-                function(err) {
-                  if (err) return callback(err);
-                  
-                  let mensajeRetardo;
-                  if (resultadoRetardo.minutosRetardo > 0) {
-                    // Solo mostrar retardo si realmente hay retardo (después de la tolerancia)
-                    mensajeRetardo = `Entrada registrada a las ${hora} (Retardo: ${resultadoRetardo.minutosRetardo} min)`;
-                  } else {
-                    // Si está a tiempo, antes de la hora, o dentro de la tolerancia → siempre "Correcto"
-                    mensajeRetardo = `Entrada registrada a las ${hora} - Acceso correcto`;
-                  }
-                  
-                  callback(null, {
-                    tipo: 'entrada',
-                    empleado,
-                    fecha,
-                    hora,
-                    minutosRetardo: resultadoRetardo.minutosRetardo,
-                    enTolerancia: resultadoRetardo.enTolerancia,
-                    antesDeHora: resultadoRetardo.antesDeHora,
-                    mensaje: mensajeRetardo
-                  });
-                }
-              );
-            } 
-            else if (row.conteo === 1) {
-              // Verificar si ya hay una salida registrada muy recientemente
-              if (row.ultima_salida_completa) {
-                const [horaSalida, minSalida, segSalida] = row.ultima_salida_completa.split(':').map(Number);
-                const ahora = new Date();
-                const ahoraSegundos = ahora.getHours() * 3600 + ahora.getMinutes() * 60 + ahora.getSeconds();
-                const salidaSegundos = horaSalida * 3600 + minSalida * 60 + segSalida;
-                const diferenciaSegundos = ahoraSegundos - salidaSegundos;
-                
-                // Si la diferencia es negativa, podría ser porque pasó la medianoche, calcular correctamente
-                const diferenciaReal = diferenciaSegundos < 0 ? diferenciaSegundos + 86400 : diferenciaSegundos;
-                
-                if (diferenciaReal < 30 && diferenciaReal >= 0) {
-                  return callback(null, {
-                    error: "Registro duplicado",
-                    detail: `Ya se registró una salida hace ${Math.ceil(diferenciaReal)} segundos. Espere al menos 30 segundos antes de escanear nuevamente.`
-                  });
-                }
-              }
-              
-              // Para áreas Operativo y Ayudante, no calcular horas extra (horario indefinido)
-              const esOperativo = horario.area && horario.area.toLowerCase() === 'operativo';
-              const esAyudante = horario.area && horario.area.toLowerCase() === 'ayudante';
-              const horarioIndefinido = esOperativo || esAyudante;
-              let minutosExtra = 0;
-              let saliendoFueraHorario = false;
-              
-              if (!horarioIndefinido) {
-                // Calcular horas extra o tiempo faltante en la salida solo si NO es Operativo ni Ayudante
-                minutosExtra = calcularHorasExtra(horaSinSegundos, horario.hora_salida_esperada);
-                saliendoFueraHorario = minutosExtra > 0;
-              }
-
-              // Registrar salida
-              db.run(
-                `UPDATE asistencia 
-                 SET hora_salida = ?, minutos_extra = ?
-                 WHERE empleado_id = ? AND fecha = ? AND hora_salida IS NULL`,
-                [hora, minutosExtra, empleado.id, fecha],
-                function(err) {
-                  if (err) return callback(err);
-                  if (this.changes === 0) {
-                    return callback(null, {
-                      error: "Registro completo",
-                      detail: "Ya tiene entrada y salida registradas"
-                    });
-                  }
-                  
-                  let mensajeExtra;
-                  if (horarioIndefinido) {
-                    // Para Operativo y Ayudante, solo registrar la hora sin comparaciones
-                    mensajeExtra = `Salida registrada a las ${hora}`;
-                  } else if (minutosExtra > 0) {
-                    mensajeExtra = `Salida registrada a las ${hora} (Horas extra: ${minutosExtra} min) - Saliendo fuera de tu horario laboral`;
-                  } else if (minutosExtra < 0) {
-                    mensajeExtra = `Salida registrada a las ${hora} (Salió ${Math.abs(minutosExtra)} min antes)`;
-                  } else {
-                    mensajeExtra = `Salida registrada a las ${hora}`;
-                  }
-                  
-                  callback(null, {
-                    tipo: 'salida',
-                    empleado,
-                    fecha,
-                    hora,
-                    minutosExtra,
-                    saliendoFueraHorario,
-                    mensaje: mensajeExtra
-                  });
-                }
-              );
-            }
-            else {
-              callback(null, {
-                error: "Límite alcanzado",
-                detail: `Ya tiene registros completos: Entrada ${row.primera_entrada}, Salida ${row.ultima_salida}`
+      // Verificar registros existentes y determinar qué tipo de registro es
+      db.all(
+        `SELECT id, hora_entrada, hora_salida, tipo_registro
+         FROM asistencia 
+         WHERE empleado_id = ? AND fecha = ?
+         ORDER BY hora_entrada`,
+        [empleado.id, fecha],
+        (err, registros) => {
+          if (err) return callback(err);
+          
+          // Verificar duplicados muy recientes (últimos 30 segundos)
+          if (registros.length > 0) {
+            const ultimoRegistro = registros[registros.length - 1];
+            const ultimaHora = ultimoRegistro.hora_salida || ultimoRegistro.hora_entrada;
+            const [horaUltima, minUltima, segUltima] = ultimaHora.split(':').map(Number);
+            const ahora = new Date();
+            const ahoraSegundos = ahora.getHours() * 3600 + ahora.getMinutes() * 60 + ahora.getSeconds();
+            const ultimaSegundos = horaUltima * 3600 + minUltima * 60 + segUltima;
+            const diferenciaSegundos = ahoraSegundos - ultimaSegundos;
+            const diferenciaReal = diferenciaSegundos < 0 ? diferenciaSegundos + 86400 : diferenciaSegundos;
+            
+            if (diferenciaReal < 30 && diferenciaReal >= 0) {
+              return callback(null, {
+                error: "Registro duplicado",
+                detail: `Ya se registró hace ${Math.ceil(diferenciaReal)} segundos. Espere al menos 30 segundos antes de escanear nuevamente.`
               });
             }
           }
-        );
-      }
-    );
+          
+          // Determinar qué tipo de registro corresponde según los registros existentes y el horario
+          let tipoRegistro = 'normal';
+          let esEntrada = true;
+          
+          if (tieneComida && horaSalidaComida && horaEntradaComida) {
+            // Horario con comida: puede tener 4 registros
+            const registrosCompletos = registros.filter(r => r.hora_entrada && r.hora_salida);
+            const registrosPendientes = registros.filter(r => r.hora_entrada && !r.hora_salida);
+            
+            if (registros.length === 0) {
+              // Primer registro: entrada inicial
+              tipoRegistro = 'entrada_inicial';
+              esEntrada = true;
+            } else if (registrosPendientes.length > 0) {
+              // Hay una entrada sin salida: debe ser una salida
+              const ultimoPendiente = registrosPendientes[registrosPendientes.length - 1];
+              const horaUltimaEntrada = ultimoPendiente.hora_entrada;
+              
+              // Determinar si es salida a comer o salida final
+              const [hEntrada, mEntrada] = horaUltimaEntrada.split(':').map(Number);
+              const minutosEntrada = hEntrada * 60 + mEntrada;
+              const [hSalidaComida, mSalidaComida] = horaSalidaComida.split(':').map(Number);
+              const minutosSalidaComida = hSalidaComida * 60 + mSalidaComida;
+              
+              if (minutosEntrada < minutosSalidaComida) {
+                // La última entrada fue antes de la hora de salida a comer: es salida a comer
+                tipoRegistro = 'salida_comida';
+              } else {
+                // La última entrada fue después de la hora de entrada de comida: es salida final
+                tipoRegistro = 'salida_final';
+              }
+              esEntrada = false;
+            } else if (registrosCompletos.length === 1) {
+              // Ya hay una entrada/salida completa: debe ser entrada después de comer
+              tipoRegistro = 'entrada_comida';
+              esEntrada = true;
+            } else if (registrosCompletos.length === 2) {
+              // Ya hay dos registros completos: debe ser salida final
+              tipoRegistro = 'salida_final';
+              esEntrada = false;
+            } else if (registrosCompletos.length >= 3) {
+              // Ya tiene todos los registros
+              return callback(null, {
+                error: "Registro completo",
+                detail: "Ya tiene todos los registros del día (entrada, salida comida, entrada comida, salida final)"
+              });
+            }
+          } else {
+            // Horario sin comida: solo 2 registros (entrada/salida)
+            if (registros.length === 0) {
+              // Primer registro: entrada
+              esEntrada = true;
+            } else if (registros.length === 1 && !registros[0].hora_salida) {
+              // Hay entrada sin salida: es salida
+              esEntrada = false;
+            } else if (registros.length >= 1 && registros.every(r => r.hora_entrada && r.hora_salida)) {
+              // Ya tiene entrada y salida completas
+              return callback(null, {
+                error: "Registro completo",
+                detail: "Ya tiene entrada y salida registradas"
+              });
+            }
+          }
+          
+          // Procesar según si es entrada o salida
+          if (esEntrada) {
+            // REGISTRAR ENTRADA
+            let minutosRetardo = 0;
+            let horaEsperada = horario.hora_entrada_esperada;
+            
+            if (tipoRegistro === 'entrada_comida' && horaEntradaComida) {
+              horaEsperada = horaEntradaComida;
+            }
+            
+            const resultadoRetardo = calcularRetardo(horaSinSegundos, horaEsperada, horario.tolerancia_minutos);
+            minutosRetardo = resultadoRetardo.minutosRetardo;
+            
+            db.run(
+              `INSERT INTO asistencia (empleado_id, fecha, hora_entrada, minutos_retardo, tipo_registro) 
+               VALUES (?, ?, ?, ?, ?)`,
+              [empleado.id, fecha, hora, minutosRetardo, tipoRegistro],
+              function(err) {
+                if (err) return callback(err);
+                
+                let mensaje = '';
+                if (tipoRegistro === 'entrada_inicial') {
+                  mensaje = minutosRetardo > 0 
+                    ? `Entrada registrada a las ${hora} (Retardo: ${minutosRetardo} min)`
+                    : `Entrada registrada a las ${hora} - Acceso correcto`;
+                } else if (tipoRegistro === 'entrada_comida') {
+                  mensaje = minutosRetardo > 0
+                    ? `Regreso de comida registrado a las ${hora} (Retardo: ${minutosRetardo} min)`
+                    : `Regreso de comida registrado a las ${hora} - Correcto`;
+                }
+                
+                callback(null, {
+                  tipo: 'entrada',
+                  empleado,
+                  fecha,
+                  hora,
+                  minutosRetardo,
+                  tipoRegistro,
+                  mensaje
+                });
+              }
+            );
+          } else {
+            // REGISTRAR SALIDA
+            const esOperativo = horario.area && horario.area.toLowerCase() === 'operativo';
+            const esAyudante = horario.area && horario.area.toLowerCase() === 'ayudante';
+            const horarioIndefinido = esOperativo || esAyudante;
+            
+            let minutosExtra = 0;
+            let saliendoFueraHorario = false;
+            let horaEsperada = horario.hora_salida_esperada;
+            
+            if (tipoRegistro === 'salida_comida' && horaSalidaComida) {
+              horaEsperada = horaSalidaComida;
+            }
+            
+            if (!horarioIndefinido && tipoRegistro === 'salida_final') {
+              minutosExtra = calcularHorasExtra(horaSinSegundos, horaEsperada);
+              saliendoFueraHorario = minutosExtra > 0;
+            }
+            
+            // Buscar el registro pendiente (sin salida) para actualizar
+            const registroPendiente = registros.find(r => r.hora_entrada && !r.hora_salida);
+            
+            if (!registroPendiente) {
+              return callback(null, {
+                error: "Error de estado",
+                detail: "No se encontró un registro pendiente para cerrar"
+              });
+            }
+            
+            db.run(
+              `UPDATE asistencia 
+               SET hora_salida = ?, minutos_extra = ?, tipo_registro = ?
+               WHERE id = ?`,
+              [hora, minutosExtra, tipoRegistro, registroPendiente.id],
+              function(err) {
+                if (err) return callback(err);
+                
+                let mensaje = '';
+                if (tipoRegistro === 'salida_comida') {
+                  mensaje = `Salida a comer registrada a las ${hora}`;
+                } else if (tipoRegistro === 'salida_final') {
+                  if (horarioIndefinido) {
+                    mensaje = `Salida registrada a las ${hora}`;
+                  } else if (minutosExtra > 0) {
+                    mensaje = `Salida registrada a las ${hora} (Horas extra: ${minutosExtra} min) - Saliendo fuera de tu horario laboral`;
+                  } else if (minutosExtra < 0) {
+                    mensaje = `Salida registrada a las ${hora} (Salió ${Math.abs(minutosExtra)} min antes)`;
+                  } else {
+                    mensaje = `Salida registrada a las ${hora}`;
+                  }
+                }
+                
+                callback(null, {
+                  tipo: 'salida',
+                  empleado,
+                  fecha,
+                  hora,
+                  minutosExtra,
+                  saliendoFueraHorario,
+                  tipoRegistro,
+                  mensaje
+                });
+              }
+            );
+          }
+        });
+    });
   });
 }
 
@@ -688,6 +834,7 @@ function obtenerHistorialDia(fecha, callback) {
     `SELECT e.nombre, e.apellido, e.area, e.foto_path,
             a.hora_entrada, a.hora_salida,
             a.minutos_retardo, a.minutos_extra,
+            a.tipo_registro,
             CASE WHEN a.hora_salida IS NULL THEN 'Pendiente' ELSE 'Completo' END as estado
      FROM asistencia a
      JOIN empleados e ON a.empleado_id = e.id
@@ -863,7 +1010,7 @@ function generarSiguienteCodigo(area, callback) {
 
 // Función para crear un nuevo empleado
 function crearEmpleado(datos, callback) {
-  const { nombre, apellido, area, hora_entrada_esperada, hora_salida_esperada, tolerancia_minutos } = datos;
+  const { nombre, apellido, area, hora_entrada_esperada, hora_salida_esperada, tolerancia_minutos, horario_id } = datos;
   
   // Generar código consecutivo
   generarSiguienteCodigo(area, (err, codigo) => {
@@ -878,11 +1025,36 @@ function crearEmpleado(datos, callback) {
       [nombre, apellido, area, qrLimpio, hora_entrada_esperada || '09:00', hora_salida_esperada || '17:00', tolerancia_minutos || 10, null],
       function(err) {
         if (err) return callback(err);
-        callback(null, { 
-          success: true, 
-          id: this.lastID, 
-          qr_asignado: qrLimpio 
-        });
+        
+        const empleadoId = this.lastID;
+        
+        // Si se proporcionó un horario_id, crear una asignación de turno por defecto (sin fecha de fin)
+        if (horario_id) {
+          const fechaInicio = new Date().toISOString().split('T')[0];
+          crearAsignacionTurno({
+            empleado_id: empleadoId,
+            horario_id: horario_id,
+            fecha_inicio: fechaInicio,
+            fecha_fin: null,
+            activo: 1
+          }, (errAsignacion) => {
+            // Ignorar errores de asignación, el empleado ya fue creado
+            if (errAsignacion) {
+              console.error('[DB] Error creando asignación de turno inicial:', errAsignacion);
+            }
+            callback(null, { 
+              success: true, 
+              id: empleadoId, 
+              qr_asignado: qrLimpio 
+            });
+          });
+        } else {
+          callback(null, { 
+            success: true, 
+            id: empleadoId, 
+            qr_asignado: qrLimpio 
+          });
+        }
       }
     );
   });
@@ -1056,6 +1228,176 @@ function obtenerResumenDia(fecha, callback) {
   );
 }
 
+// ========== FUNCIONES DE GESTIÓN DE HORARIOS ==========
+
+// Obtener todos los horarios
+function obtenerHorarios(callback) {
+  db.all(
+    `SELECT id, nombre, hora_entrada, hora_salida, tolerancia_minutos, descripcion, activo,
+            tiene_comida, hora_salida_comida, hora_entrada_comida
+     FROM horarios
+     ORDER BY nombre`,
+    (err, rows) => {
+      if (err) return callback(err);
+      callback(null, rows || []);
+    }
+  );
+}
+
+// Crear un nuevo horario
+function crearHorario(datos, callback) {
+  const { nombre, hora_entrada, hora_salida, tolerancia_minutos, descripcion, tiene_comida, hora_salida_comida, hora_entrada_comida } = datos;
+  
+  db.run(
+    `INSERT INTO horarios (nombre, hora_entrada, hora_salida, tolerancia_minutos, descripcion, activo, tiene_comida, hora_salida_comida, hora_entrada_comida)
+     VALUES (?, ?, ?, ?, ?, 1, ?, ?, ?)`,
+    [
+      nombre, 
+      hora_entrada || '09:00', 
+      hora_salida || '17:00', 
+      tolerancia_minutos || 10, 
+      descripcion || '',
+      tiene_comida ? 1 : 0,
+      hora_salida_comida || null,
+      hora_entrada_comida || null
+    ],
+    function(err) {
+      if (err) return callback(err);
+      callback(null, { success: true, id: this.lastID, nombre });
+    }
+  );
+}
+
+// Actualizar horario
+function actualizarHorario(id, datos, callback) {
+  const { nombre, hora_entrada, hora_salida, tolerancia_minutos, descripcion, activo, tiene_comida, hora_salida_comida, hora_entrada_comida } = datos;
+  
+  db.run(
+    `UPDATE horarios 
+     SET nombre = ?, hora_entrada = ?, hora_salida = ?, tolerancia_minutos = ?, descripcion = ?, activo = ?,
+         tiene_comida = ?, hora_salida_comida = ?, hora_entrada_comida = ?
+     WHERE id = ?`,
+    [
+      nombre, 
+      hora_entrada, 
+      hora_salida, 
+      tolerancia_minutos, 
+      descripcion || '', 
+      activo !== undefined ? activo : 1,
+      tiene_comida ? 1 : 0,
+      hora_salida_comida || null,
+      hora_entrada_comida || null,
+      id
+    ],
+    function(err) {
+      if (err) return callback(err);
+      callback(null, { success: true, changes: this.changes });
+    }
+  );
+}
+
+// Eliminar horario
+function eliminarHorario(id, callback) {
+  db.run(`DELETE FROM horarios WHERE id = ?`, [id], function(err) {
+    if (err) return callback(err);
+    callback(null, { success: true, changes: this.changes });
+  });
+}
+
+// ========== FUNCIONES DE GESTIÓN DE ASIGNACIONES DE TURNOS ==========
+
+// Obtener asignaciones de un empleado
+function obtenerAsignacionesEmpleado(empleadoId, callback) {
+  db.all(
+    `SELECT a.id, a.empleado_id, a.horario_id, a.fecha_inicio, a.fecha_fin, a.activo,
+            h.nombre as horario_nombre, h.hora_entrada, h.hora_salida, h.tolerancia_minutos,
+            h.tiene_comida, h.hora_salida_comida, h.hora_entrada_comida
+     FROM asignaciones_turnos a
+     JOIN horarios h ON a.horario_id = h.id
+     WHERE a.empleado_id = ?
+     ORDER BY a.fecha_inicio DESC`,
+    [empleadoId],
+    (err, rows) => {
+      if (err) return callback(err);
+      callback(null, rows || []);
+    }
+  );
+}
+
+// Obtener todas las asignaciones activas
+function obtenerAsignacionesActivas(callback) {
+  db.all(
+    `SELECT a.id, a.empleado_id, a.horario_id, a.fecha_inicio, a.fecha_fin, a.activo,
+            e.nombre || ' ' || e.apellido as empleado_nombre,
+            h.nombre as horario_nombre, h.hora_entrada, h.hora_salida,
+            h.tiene_comida, h.hora_salida_comida, h.hora_entrada_comida
+     FROM asignaciones_turnos a
+     JOIN empleados e ON a.empleado_id = e.id
+     JOIN horarios h ON a.horario_id = h.id
+     WHERE a.activo = 1
+     ORDER BY a.fecha_inicio DESC`,
+    (err, rows) => {
+      if (err) return callback(err);
+      callback(null, rows || []);
+    }
+  );
+}
+
+// Crear asignación de turno
+function crearAsignacionTurno(datos, callback) {
+  const { empleado_id, horario_id, fecha_inicio, fecha_fin } = datos;
+  
+  // Desactivar otras asignaciones del empleado que se solapen
+  db.run(
+    `UPDATE asignaciones_turnos 
+     SET activo = 0
+     WHERE empleado_id = ? 
+       AND activo = 1
+       AND ((fecha_inicio <= ? AND (fecha_fin IS NULL OR fecha_fin >= ?))
+            OR (fecha_inicio <= ? AND (fecha_fin IS NULL OR fecha_fin >= ?))
+            OR (? <= fecha_inicio AND (fecha_fin IS NULL OR fecha_fin >= fecha_inicio)))`,
+    [empleado_id, fecha_inicio, fecha_inicio, fecha_fin || '9999-12-31', fecha_fin || '9999-12-31', fecha_inicio],
+    (err) => {
+      if (err) return callback(err);
+      
+      // Crear nueva asignación
+      db.run(
+        `INSERT INTO asignaciones_turnos (empleado_id, horario_id, fecha_inicio, fecha_fin, activo)
+         VALUES (?, ?, ?, ?, 1)`,
+        [empleado_id, horario_id, fecha_inicio, fecha_fin || null],
+        function(err) {
+          if (err) return callback(err);
+          callback(null, { success: true, id: this.lastID });
+        }
+      );
+    }
+  );
+}
+
+// Actualizar asignación de turno
+function actualizarAsignacionTurno(id, datos, callback) {
+  const { horario_id, fecha_inicio, fecha_fin, activo } = datos;
+  
+  db.run(
+    `UPDATE asignaciones_turnos 
+     SET horario_id = ?, fecha_inicio = ?, fecha_fin = ?, activo = ?
+     WHERE id = ?`,
+    [horario_id, fecha_inicio, fecha_fin || null, activo !== undefined ? activo : 1, id],
+    function(err) {
+      if (err) return callback(err);
+      callback(null, { success: true, changes: this.changes });
+    }
+  );
+}
+
+// Eliminar asignación de turno
+function eliminarAsignacionTurno(id, callback) {
+  db.run(`DELETE FROM asignaciones_turnos WHERE id = ?`, [id], function(err) {
+    if (err) return callback(err);
+    callback(null, { success: true, changes: this.changes });
+  });
+}
+
 module.exports = {
   inicializarBaseDeDatos,
   verificarAsistencia,
@@ -1078,5 +1420,16 @@ module.exports = {
   eliminarEmpleado,
   generarSiguienteCodigo,
   crearEmpleado,
+  // Funciones de horarios
+  obtenerHorarios,
+  crearHorario,
+  actualizarHorario,
+  eliminarHorario,
+  // Funciones de asignaciones
+  obtenerAsignacionesEmpleado,
+  obtenerAsignacionesActivas,
+  crearAsignacionTurno,
+  actualizarAsignacionTurno,
+  eliminarAsignacionTurno,
   closeDB: () => db.close()
 };

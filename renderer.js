@@ -59,7 +59,29 @@ const elements = {
     nuevoEmpleadoModal: document.getElementById('nuevo-empleado-modal'),
     nuevoEmpleadoForm: document.getElementById('nuevo-empleado-form'),
     nuevoEmpleadoError: document.getElementById('nuevo-empleado-error'),
-    nuevoEmpleadoCancelBtn: document.getElementById('nuevo-empleado-cancel-btn')
+    nuevoEmpleadoCancelBtn: document.getElementById('nuevo-empleado-cancel-btn'),
+    // Elementos de horarios
+    gestionarHorariosBtn: document.getElementById('gestionar-horarios'),
+    horariosModal: document.getElementById('horarios-modal'),
+    horariosTabHorarios: document.getElementById('horarios-tab-horarios'),
+    horariosTabAsignaciones: document.getElementById('horarios-tab-asignaciones'),
+    horariosSeccionHorarios: document.getElementById('horarios-seccion-horarios'),
+    horariosSeccionAsignaciones: document.getElementById('horarios-seccion-asignaciones'),
+    horariosLista: document.getElementById('horarios-lista'),
+    horariosAsignacionesLista: document.getElementById('horarios-asignaciones-lista'),
+    horariosNuevoBtn: document.getElementById('horarios-nuevo-btn'),
+    horariosNuevaAsignacionBtn: document.getElementById('horarios-nueva-asignacion-btn'),
+    horariosCerrarBtn: document.getElementById('horarios-cerrar-btn'),
+    horarioFormModal: document.getElementById('horario-form-modal'),
+    horarioForm: document.getElementById('horario-form'),
+    horarioFormTitle: document.getElementById('horario-form-title'),
+    horarioFormError: document.getElementById('horario-form-error'),
+    horarioFormCancelBtn: document.getElementById('horario-form-cancel-btn'),
+    asignacionFormModal: document.getElementById('asignacion-form-modal'),
+    asignacionForm: document.getElementById('asignacion-form'),
+    asignacionFormTitle: document.getElementById('asignacion-form-title'),
+    asignacionFormError: document.getElementById('asignacion-form-error'),
+    asignacionFormCancelBtn: document.getElementById('asignacion-form-cancel-btn')
   };
   
   // Log de elementos encontrados
@@ -96,6 +118,9 @@ const elements = {
       (elements.empleadosModal && elements.empleadosModal.style.display === 'flex') ||
       (elements.nuevoEmpleadoModal && elements.nuevoEmpleadoModal.style.display === 'flex') ||
       (elements.verificarCredencialModal && elements.verificarCredencialModal.style.display === 'flex') ||
+      (elements.horariosModal && elements.horariosModal.style.display === 'flex') ||
+      (elements.horarioFormModal && elements.horarioFormModal.style.display === 'flex') ||
+      (elements.asignacionFormModal && elements.asignacionFormModal.style.display === 'flex') ||
       document.getElementById('retardo-modal')?.style.display === 'flex' ||
       document.getElementById('correcto-modal')?.style.display === 'flex' ||
       document.getElementById('salida-fuera-modal')?.style.display === 'flex'
@@ -302,7 +327,7 @@ const elements = {
   }
   
   // Función para mostrar modal de correcto grande
-  function mostrarCorrectoModal(empleado, enTolerancia = false, tipo = 'entrada') {
+  function mostrarCorrectoModal(empleado, enTolerancia = false, tipo = 'entrada', tipoRegistro = null) {
     const modal = document.getElementById('correcto-modal');
     const empleadoElement = document.getElementById('correcto-empleado');
     const textoElement = document.getElementById('correcto-texto');
@@ -315,7 +340,11 @@ const elements = {
     
     // Configurar el texto según el tipo y estado
     if (textoElement) {
-      if (tipo === 'salida') {
+      if (tipoRegistro === 'salida_comida') {
+        textoElement.textContent = 'SALIDA A COMER REGISTRADA';
+      } else if (tipoRegistro === 'entrada_comida') {
+        textoElement.textContent = 'REGRESO DE COMIDA REGISTRADO';
+      } else if (tipo === 'salida') {
         textoElement.textContent = 'SALIDA REGISTRADA';
       } else {
         textoElement.textContent = 'ACCESO CORRECTO';
@@ -481,6 +510,20 @@ const elements = {
         const esOperativo = reg.area && reg.area.toLowerCase() === 'operativo';
         const esAyudante = reg.area && reg.area.toLowerCase() === 'ayudante';
         const horarioIndefinido = esOperativo || esAyudante;
+        const tipoRegistro = reg.tipo_registro || 'normal';
+        
+        // Determinar etiqueta del tipo de registro
+        let etiquetaTipo = '';
+        if (tipoRegistro === 'entrada_inicial') {
+          etiquetaTipo = '<span style="color: #3498db; font-size: 11px;">Entrada</span>';
+        } else if (tipoRegistro === 'salida_comida') {
+          etiquetaTipo = '<span style="color: #f39c12; font-size: 11px;">Salida Comida</span>';
+        } else if (tipoRegistro === 'entrada_comida') {
+          etiquetaTipo = '<span style="color: #27ae60; font-size: 11px;">Entrada Comida</span>';
+        } else if (tipoRegistro === 'salida_final') {
+          etiquetaTipo = '<span style="color: #e74c3c; font-size: 11px;">Salida Final</span>';
+        }
+        
         let retardoExtra = '--';
         if (reg.minutos_retardo && reg.minutos_retardo > 0) {
           retardoExtra = `<span style="color: #e74c3c;">Retardo: ${reg.minutos_retardo} min</span>`;
@@ -522,7 +565,7 @@ const elements = {
         html += `
                 <tr>
                     <td style="text-align: center; padding: 8px;">${fotoHTML}</td>
-                    <td>${reg.nombre} ${reg.apellido}</td>
+                    <td>${reg.nombre} ${reg.apellido}${etiquetaTipo ? '<br>' + etiquetaTipo : ''}</td>
                     <td>${reg.area}</td>
                     <td>${reg.hora_entrada || '--:--'}</td>
                     <td>${reg.hora_salida || '--:--'}</td>
@@ -1234,7 +1277,12 @@ const elements = {
         
         // Si es entrada, mostrar modal según el caso
         if (resultado.tipo === 'entrada') {
-          if (resultado.minutosRetardo && resultado.minutosRetardo > 0) {
+          const tipoRegistro = resultado.tipoRegistro || 'normal';
+          
+          if (tipoRegistro === 'entrada_comida') {
+            // Entrada después de comer - siempre mostrar modal de correcto
+            mostrarCorrectoModal(resultado.empleado, false, 'entrada', 'entrada_comida');
+          } else if (resultado.minutosRetardo && resultado.minutosRetardo > 0) {
             // Solo mostrar retardo si realmente hay retardo (después de la tolerancia)
             mostrarRetardoModal(resultado.minutosRetardo, resultado.empleado);
           } else {
@@ -1245,19 +1293,26 @@ const elements = {
         
         // Si es salida
         if (resultado.tipo === 'salida') {
-          const esOperativo = resultado.empleado.area && resultado.empleado.area.toLowerCase() === 'operativo';
-          const esAyudante = resultado.empleado.area && resultado.empleado.area.toLowerCase() === 'ayudante';
-          const horarioIndefinido = esOperativo || esAyudante;
-          const area = resultado.empleado.area ? resultado.empleado.area.toLowerCase() : '';
-          const areasConModalSalida = ['montacarguista', 'almacen', 'administrativo'];
-          const mostrarModalSalida = areasConModalSalida.includes(area);
+          const tipoRegistro = resultado.tipoRegistro || 'normal';
           
-          if (horarioIndefinido || mostrarModalSalida) {
-            // Para Operativo, Ayudante, Montacarguista, Almacen y Administrativo, mostrar modal de correcto
-            mostrarCorrectoModal(resultado.empleado, false, 'salida');
-          } else if (resultado.saliendoFueraHorario) {
-            // Para otras áreas, mostrar advertencia si sale fuera de horario
-            mostrarSalidaFueraHorarioModal(resultado.empleado, resultado.minutosExtra);
+          if (tipoRegistro === 'salida_comida') {
+            // Salida a comer - mostrar modal de correcto
+            mostrarCorrectoModal(resultado.empleado, false, 'salida', 'salida_comida');
+          } else {
+            const esOperativo = resultado.empleado.area && resultado.empleado.area.toLowerCase() === 'operativo';
+            const esAyudante = resultado.empleado.area && resultado.empleado.area.toLowerCase() === 'ayudante';
+            const horarioIndefinido = esOperativo || esAyudante;
+            const area = resultado.empleado.area ? resultado.empleado.area.toLowerCase() : '';
+            const areasConModalSalida = ['montacarguista', 'almacen', 'administrativo'];
+            const mostrarModalSalida = areasConModalSalida.includes(area);
+            
+            if (horarioIndefinido || mostrarModalSalida) {
+              // Para Operativo, Ayudante, Montacarguista, Almacen y Administrativo, mostrar modal de correcto
+              mostrarCorrectoModal(resultado.empleado, false, 'salida');
+            } else if (resultado.saliendoFueraHorario) {
+              // Para otras áreas, mostrar advertencia si sale fuera de horario
+              mostrarSalidaFueraHorarioModal(resultado.empleado, resultado.minutosExtra);
+            }
           }
         }
         
@@ -1346,6 +1401,423 @@ const elements = {
     }
   }
   
+  // ========== FUNCIONES DE GESTIÓN DE HORARIOS Y TURNOS ==========
+  
+  let horarioEditandoId = null;
+  let asignacionEditandoId = null;
+  
+  // Función para mostrar modal de gestión de horarios
+  async function mostrarGestionHorarios() {
+    try {
+      const usuario = await mostrarAuthModal("Gestión de Horarios y Turnos");
+      if (!usuario) {
+        console.log('Autenticación cancelada');
+        return;
+      }
+      
+      if (elements.horariosModal) {
+        elements.horariosModal.style.display = 'flex';
+        cambiarTabHorarios('horarios');
+        await cargarListaHorarios();
+        await cargarListaAsignaciones();
+      }
+    } catch (error) {
+      console.error('Error en mostrarGestionHorarios:', error);
+      mostrarError("Error al abrir gestión de horarios", error.message || 'Ocurrió un error');
+    }
+  }
+  
+  // Función para cambiar entre pestañas
+  function cambiarTabHorarios(tab) {
+    if (tab === 'horarios') {
+      if (elements.horariosTabHorarios) elements.horariosTabHorarios.classList.add('active');
+      if (elements.horariosTabAsignaciones) elements.horariosTabAsignaciones.classList.remove('active');
+      if (elements.horariosSeccionHorarios) elements.horariosSeccionHorarios.style.display = 'block';
+      if (elements.horariosSeccionAsignaciones) elements.horariosSeccionAsignaciones.style.display = 'none';
+    } else {
+      if (elements.horariosTabHorarios) elements.horariosTabHorarios.classList.remove('active');
+      if (elements.horariosTabAsignaciones) elements.horariosTabAsignaciones.classList.add('active');
+      if (elements.horariosSeccionHorarios) elements.horariosSeccionHorarios.style.display = 'none';
+      if (elements.horariosSeccionAsignaciones) elements.horariosSeccionAsignaciones.style.display = 'block';
+    }
+  }
+  
+  // Función para cargar lista de horarios
+  async function cargarListaHorarios() {
+    if (!elements.horariosLista) return;
+    
+    try {
+      elements.horariosLista.innerHTML = '<div class="loading"><i class="fas fa-spinner fa-spin"></i> Cargando horarios...</div>';
+      const horarios = await window.electronAPI.obtenerHorarios();
+      
+      if (!horarios || horarios.length === 0) {
+        elements.horariosLista.innerHTML = '<div class="no-data">No hay horarios registrados. Crea uno nuevo para comenzar.</div>';
+        return;
+      }
+      
+      let html = '';
+      horarios.forEach(horario => {
+        const tieneComida = horario.tiene_comida === 1;
+        html += `
+          <div class="empleado-item" style="margin-bottom: 15px; padding: 15px; border: 1px solid #ddd; border-radius: 8px;">
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+              <div>
+                <h3 style="margin: 0 0 10px 0;">${horario.nombre} ${horario.activo ? '' : '<span style="color: #999;">(Inactivo)</span>'}</h3>
+                <p style="margin: 5px 0;"><strong>Entrada:</strong> ${horario.hora_entrada}</p>
+                ${tieneComida ? `
+                  <p style="margin: 5px 0; color: #f39c12;"><strong>Salida a comer:</strong> ${horario.hora_salida_comida || 'N/A'}</p>
+                  <p style="margin: 5px 0; color: #f39c12;"><strong>Entrada después de comer:</strong> ${horario.hora_entrada_comida || 'N/A'}</p>
+                ` : ''}
+                <p style="margin: 5px 0;"><strong>Salida:</strong> ${horario.hora_salida}</p>
+                <p style="margin: 5px 0;"><strong>Tolerancia:</strong> ${horario.tolerancia_minutos} minutos</p>
+                ${tieneComida ? `<p style="margin: 5px 0; color: #27ae60;"><strong>✓ Con intervalo de comida</strong> (4 registros por día)</p>` : ''}
+                ${horario.descripcion ? `<p style="margin: 5px 0; color: #666;"><em>${horario.descripcion}</em></p>` : ''}
+              </div>
+              <div style="display: flex; gap: 10px;">
+                <button class="btn-secondary" onclick="editarHorario(${horario.id})" style="padding: 8px 12px;">
+                  <i class="fas fa-edit"></i> Editar
+                </button>
+                <button class="btn-danger" onclick="eliminarHorarioConfirmar(${horario.id}, '${horario.nombre}')" style="padding: 8px 12px; background-color: #e74c3c; color: white; border: none; border-radius: 4px; cursor: pointer;">
+                  <i class="fas fa-trash"></i> Eliminar
+                </button>
+              </div>
+            </div>
+          </div>
+        `;
+      });
+      
+      elements.horariosLista.innerHTML = html;
+    } catch (error) {
+      console.error('Error cargando horarios:', error);
+      elements.horariosLista.innerHTML = '<div class="error">Error al cargar horarios</div>';
+    }
+  }
+  
+  // Función para cargar lista de asignaciones
+  async function cargarListaAsignaciones() {
+    if (!elements.horariosAsignacionesLista) return;
+    
+    try {
+      elements.horariosAsignacionesLista.innerHTML = '<div class="loading"><i class="fas fa-spinner fa-spin"></i> Cargando asignaciones...</div>';
+      const asignaciones = await window.electronAPI.obtenerAsignacionesActivas();
+      
+      if (!asignaciones || asignaciones.length === 0) {
+        elements.horariosAsignacionesLista.innerHTML = '<div class="no-data">No hay asignaciones de turnos activas. Crea una nueva asignación para comenzar.</div>';
+        return;
+      }
+      
+      let html = '';
+      asignaciones.forEach(asig => {
+        const fechaFin = asig.fecha_fin || 'Indefinido';
+        html += `
+          <div class="empleado-item" style="margin-bottom: 15px; padding: 15px; border: 1px solid #ddd; border-radius: 8px;">
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+              <div>
+                <h3 style="margin: 0 0 10px 0;">${asig.empleado_nombre}</h3>
+                <p style="margin: 5px 0;"><strong>Horario:</strong> ${asig.horario_nombre} (${asig.hora_entrada} - ${asig.hora_salida})</p>
+                <p style="margin: 5px 0;"><strong>Desde:</strong> ${asig.fecha_inicio}</p>
+                <p style="margin: 5px 0;"><strong>Hasta:</strong> ${fechaFin}</p>
+                ${asig.activo ? '' : '<p style="margin: 5px 0; color: #999;"><em>(Inactiva)</em></p>'}
+              </div>
+              <div style="display: flex; gap: 10px;">
+                <button class="btn-secondary" onclick="editarAsignacion(${asig.id})" style="padding: 8px 12px;">
+                  <i class="fas fa-edit"></i> Editar
+                </button>
+                <button class="btn-danger" onclick="eliminarAsignacionConfirmar(${asig.id})" style="padding: 8px 12px; background-color: #e74c3c; color: white; border: none; border-radius: 4px; cursor: pointer;">
+                  <i class="fas fa-trash"></i> Eliminar
+                </button>
+              </div>
+            </div>
+          </div>
+        `;
+      });
+      
+      elements.horariosAsignacionesLista.innerHTML = html;
+    } catch (error) {
+      console.error('Error cargando asignaciones:', error);
+      elements.horariosAsignacionesLista.innerHTML = '<div class="error">Error al cargar asignaciones</div>';
+    }
+  }
+  
+  // Función para mostrar formulario de horario
+  async function mostrarFormularioHorario(id = null) {
+    horarioEditandoId = id;
+    
+    if (elements.horarioFormModal) {
+      if (id) {
+        if (elements.horarioFormTitle) {
+          elements.horarioFormTitle.textContent = 'Editar Horario';
+        }
+        // Cargar datos del horario
+        const horarios = await window.electronAPI.obtenerHorarios();
+        const horario = horarios.find(h => h.id === id);
+        if (horario) {
+          document.getElementById('horario-nombre').value = horario.nombre;
+          document.getElementById('horario-entrada').value = horario.hora_entrada;
+          document.getElementById('horario-salida').value = horario.hora_salida;
+          document.getElementById('horario-tolerancia').value = horario.tolerancia_minutos;
+          document.getElementById('horario-descripcion').value = horario.descripcion || '';
+          
+          // Campos de comida
+          const tieneComida = horario.tiene_comida === 1;
+          document.getElementById('horario-tiene-comida').checked = tieneComida;
+          if (tieneComida) {
+            document.getElementById('horario-salida-comida').value = horario.hora_salida_comida || '12:30';
+            document.getElementById('horario-entrada-comida').value = horario.hora_entrada_comida || '14:30';
+          }
+          toggleIntervaloComida();
+        }
+      } else {
+        if (elements.horarioFormTitle) {
+          elements.horarioFormTitle.textContent = 'Nuevo Horario';
+        }
+        if (elements.horarioForm) {
+          elements.horarioForm.reset();
+          document.getElementById('horario-tiene-comida').checked = false;
+          toggleIntervaloComida();
+        }
+      }
+      elements.horarioFormModal.style.display = 'flex';
+    }
+  }
+  
+  // Función global para toggle intervalo de comida (llamada desde HTML)
+  window.toggleIntervaloComida = function() {
+    const checkbox = document.getElementById('horario-tiene-comida');
+    const intervaloDiv = document.getElementById('horario-intervalo-comida');
+    if (checkbox && intervaloDiv) {
+      intervaloDiv.style.display = checkbox.checked ? 'block' : 'none';
+    }
+  };
+  
+  // Función para guardar horario
+  async function guardarHorario() {
+    try {
+      const nombre = document.getElementById('horario-nombre').value.trim();
+      const hora_entrada = document.getElementById('horario-entrada').value;
+      const hora_salida = document.getElementById('horario-salida').value;
+      const tolerancia_minutos = parseInt(document.getElementById('horario-tolerancia').value, 10);
+      const descripcion = document.getElementById('horario-descripcion').value.trim();
+      const tiene_comida = document.getElementById('horario-tiene-comida').checked;
+      const hora_salida_comida = tiene_comida ? document.getElementById('horario-salida-comida').value : null;
+      const hora_entrada_comida = tiene_comida ? document.getElementById('horario-entrada-comida').value : null;
+      
+      if (!nombre || !hora_entrada || !hora_salida) {
+        if (elements.horarioFormError) {
+          elements.horarioFormError.textContent = 'Por favor complete todos los campos requeridos';
+          elements.horarioFormError.style.display = 'block';
+        }
+        return;
+      }
+      
+      if (tiene_comida && (!hora_salida_comida || !hora_entrada_comida)) {
+        if (elements.horarioFormError) {
+          elements.horarioFormError.textContent = 'Si activa el intervalo de comida, debe especificar ambas horas (salida y entrada de comida)';
+          elements.horarioFormError.style.display = 'block';
+        }
+        return;
+      }
+      
+      const datosHorario = {
+        nombre,
+        hora_entrada,
+        hora_salida,
+        tolerancia_minutos,
+        descripcion,
+        activo: 1,
+        tiene_comida,
+        hora_salida_comida,
+        hora_entrada_comida
+      };
+      
+      if (horarioEditandoId) {
+        await window.electronAPI.actualizarHorario(horarioEditandoId, datosHorario);
+        mostrarResultado({
+          tipo: 'success',
+          titulo: 'HORARIO ACTUALIZADO',
+          mensaje: `El horario "${nombre}" ha sido actualizado correctamente${tiene_comida ? ' (con intervalo de comida)' : ''}`
+        });
+      } else {
+        await window.electronAPI.crearHorario(datosHorario);
+        mostrarResultado({
+          tipo: 'success',
+          titulo: 'HORARIO CREADO',
+          mensaje: `El horario "${nombre}" ha sido creado correctamente${tiene_comida ? ' (con intervalo de comida)' : ''}`
+        });
+      }
+      
+      if (elements.horarioFormModal) {
+        elements.horarioFormModal.style.display = 'none';
+      }
+      horarioEditandoId = null;
+      await cargarListaHorarios();
+      
+    } catch (error) {
+      console.error('Error guardando horario:', error);
+      if (elements.horarioFormError) {
+        elements.horarioFormError.textContent = error.message || 'Error al guardar horario';
+        elements.horarioFormError.style.display = 'block';
+      }
+    }
+  }
+  
+  // Funciones globales para editar/eliminar horarios
+  window.editarHorario = function(id) {
+    mostrarFormularioHorario(id);
+  };
+  
+  window.eliminarHorarioConfirmar = async function(id, nombre) {
+    if (!confirm(`¿Está seguro de que desea eliminar el horario "${nombre}"?`)) {
+      return;
+    }
+    
+    try {
+      await window.electronAPI.eliminarHorario(id);
+      mostrarResultado({
+        tipo: 'success',
+        titulo: 'HORARIO ELIMINADO',
+        mensaje: `El horario "${nombre}" ha sido eliminado`
+      });
+      await cargarListaHorarios();
+    } catch (error) {
+      mostrarError("Error al eliminar horario", error.message || 'Ocurrió un error');
+    }
+  };
+  
+  // Función para mostrar formulario de asignación
+  async function mostrarFormularioAsignacion(id = null) {
+    asignacionEditandoId = id;
+    
+    // Cargar empleados y horarios
+    const empleados = await window.electronAPI.obtenerEmpleados();
+    const horarios = await window.electronAPI.obtenerHorarios();
+    
+    const selectEmpleado = document.getElementById('asignacion-empleado');
+    const selectHorario = document.getElementById('asignacion-horario');
+    
+    if (selectEmpleado) {
+      selectEmpleado.innerHTML = '<option value="">Seleccione un empleado</option>';
+      empleados.forEach(emp => {
+        selectEmpleado.innerHTML += `<option value="${emp.id}">${emp.nombre} ${emp.apellido} - ${emp.area}</option>`;
+      });
+    }
+    
+    if (selectHorario) {
+      selectHorario.innerHTML = '<option value="">Seleccione un horario</option>';
+      horarios.filter(h => h.activo).forEach(hor => {
+        selectHorario.innerHTML += `<option value="${hor.id}">${hor.nombre} (${hor.hora_entrada} - ${hor.hora_salida})</option>`;
+      });
+    }
+    
+    if (elements.asignacionFormModal) {
+      if (id) {
+        if (elements.asignacionFormTitle) {
+          elements.asignacionFormTitle.textContent = 'Editar Asignación de Turno';
+        }
+        // Cargar datos de la asignación
+        const asignaciones = await window.electronAPI.obtenerAsignacionesActivas();
+        const asignacion = asignaciones.find(a => a.id === id);
+        if (asignacion) {
+          selectEmpleado.value = asignacion.empleado_id;
+          selectHorario.value = asignacion.horario_id;
+          document.getElementById('asignacion-fecha-inicio').value = asignacion.fecha_inicio;
+          document.getElementById('asignacion-fecha-fin').value = asignacion.fecha_fin || '';
+        }
+      } else {
+        if (elements.asignacionFormTitle) {
+          elements.asignacionFormTitle.textContent = 'Nueva Asignación de Turno';
+        }
+        if (elements.asignacionForm) {
+          elements.asignacionForm.reset();
+        }
+        // Establecer fecha de inicio por defecto a hoy
+        const hoy = new Date().toISOString().split('T')[0];
+        document.getElementById('asignacion-fecha-inicio').value = hoy;
+      }
+      elements.asignacionFormModal.style.display = 'flex';
+    }
+  }
+  
+  // Función para guardar asignación
+  async function guardarAsignacion() {
+    try {
+      const empleado_id = parseInt(document.getElementById('asignacion-empleado').value, 10);
+      const horario_id = parseInt(document.getElementById('asignacion-horario').value, 10);
+      const fecha_inicio = document.getElementById('asignacion-fecha-inicio').value;
+      const fecha_fin = document.getElementById('asignacion-fecha-fin').value || null;
+      
+      if (!empleado_id || !horario_id || !fecha_inicio) {
+        if (elements.asignacionFormError) {
+          elements.asignacionFormError.textContent = 'Por favor complete todos los campos requeridos';
+          elements.asignacionFormError.style.display = 'block';
+        }
+        return;
+      }
+      
+      if (asignacionEditandoId) {
+        await window.electronAPI.actualizarAsignacionTurno(asignacionEditandoId, {
+          horario_id,
+          fecha_inicio,
+          fecha_fin,
+          activo: 1
+        });
+        mostrarResultado({
+          tipo: 'success',
+          titulo: 'ASIGNACIÓN ACTUALIZADA',
+          mensaje: 'La asignación de turno ha sido actualizada correctamente'
+        });
+      } else {
+        await window.electronAPI.crearAsignacionTurno({
+          empleado_id,
+          horario_id,
+          fecha_inicio,
+          fecha_fin
+        });
+        mostrarResultado({
+          tipo: 'success',
+          titulo: 'ASIGNACIÓN CREADA',
+          mensaje: 'La asignación de turno ha sido creada correctamente'
+        });
+      }
+      
+      if (elements.asignacionFormModal) {
+        elements.asignacionFormModal.style.display = 'none';
+      }
+      asignacionEditandoId = null;
+      await cargarListaAsignaciones();
+      
+    } catch (error) {
+      console.error('Error guardando asignación:', error);
+      if (elements.asignacionFormError) {
+        elements.asignacionFormError.textContent = error.message || 'Error al guardar asignación';
+        elements.asignacionFormError.style.display = 'block';
+      }
+    }
+  }
+  
+  // Funciones globales para editar/eliminar asignaciones
+  window.editarAsignacion = function(id) {
+    mostrarFormularioAsignacion(id);
+  };
+  
+  window.eliminarAsignacionConfirmar = async function(id) {
+    if (!confirm('¿Está seguro de que desea eliminar esta asignación de turno?')) {
+      return;
+    }
+    
+    try {
+      await window.electronAPI.eliminarAsignacionTurno(id);
+      mostrarResultado({
+        tipo: 'success',
+        titulo: 'ASIGNACIÓN ELIMINADA',
+        mensaje: 'La asignación de turno ha sido eliminada'
+      });
+      await cargarListaAsignaciones();
+    } catch (error) {
+      mostrarError("Error al eliminar asignación", error.message || 'Ocurrió un error');
+    }
+  };
+  
   // Función para eliminar empleado
   window.eliminarEmpleado = async function(id, nombreCompleto) {
     try {
@@ -1415,6 +1887,79 @@ const elements = {
     } catch (error) {
       console.error('[Empleado] Error en mostrarGestionEmpleados:', error);
       mostrarError("Error al cargar empleados", error.message || 'Ocurrió un error');
+    }
+  }
+  
+  // Función para cargar horarios en el selector del formulario de nuevo empleado
+  async function cargarHorariosEnSelector() {
+    try {
+      const selector = document.getElementById('nuevo-empleado-horario');
+      if (!selector) return;
+      
+      selector.innerHTML = '<option value="">Cargando horarios...</option>';
+      
+      const horarios = await window.electronAPI.obtenerHorarios();
+      const horariosActivos = horarios.filter(h => h.activo === 1);
+      
+      if (horariosActivos.length === 0) {
+        selector.innerHTML = '<option value="">No hay horarios disponibles. Crea uno nuevo.</option>';
+        return;
+      }
+      
+      selector.innerHTML = '<option value="">Seleccione un horario</option>';
+      horariosActivos.forEach(horario => {
+        const option = document.createElement('option');
+        option.value = horario.id;
+        let texto = horario.nombre;
+        if (horario.tiene_comida === 1) {
+          texto += ` (${horario.hora_entrada} - ${horario.hora_salida_comida} / ${horario.hora_entrada_comida} - ${horario.hora_salida})`;
+        } else {
+          texto += ` (${horario.hora_entrada} - ${horario.hora_salida})`;
+        }
+        option.textContent = texto;
+        selector.appendChild(option);
+      });
+    } catch (error) {
+      console.error('Error cargando horarios:', error);
+      const selector = document.getElementById('nuevo-empleado-horario');
+      if (selector) {
+        selector.innerHTML = '<option value="">Error al cargar horarios</option>';
+      }
+    }
+  }
+  
+  // Función para mostrar detalles del horario seleccionado
+  function mostrarDetallesHorario(horario) {
+    const infoDiv = document.getElementById('nuevo-empleado-horario-info');
+    const detallesDiv = document.getElementById('nuevo-empleado-horario-detalles');
+    
+    if (!infoDiv || !detallesDiv) return;
+    
+    let detalles = `
+      <strong>${horario.nombre}</strong><br>
+      Entrada: ${horario.hora_entrada} | Salida: ${horario.hora_salida}<br>
+      Tolerancia: ${horario.tolerancia_minutos} minutos
+    `;
+    
+    if (horario.tiene_comida === 1) {
+      detalles += `<br><span style="color: #f39c12;">✓ Con intervalo de comida:</span><br>`;
+      detalles += `Salida a comer: ${horario.hora_salida_comida || 'N/A'}<br>`;
+      detalles += `Entrada después de comer: ${horario.hora_entrada_comida || 'N/A'}`;
+    }
+    
+    if (horario.descripcion) {
+      detalles += `<br><em style="color: #666;">${horario.descripcion}</em>`;
+    }
+    
+    detallesDiv.innerHTML = detalles;
+    infoDiv.style.display = 'block';
+  }
+  
+  // Función para ocultar detalles del horario
+  function ocultarDetallesHorario() {
+    const infoDiv = document.getElementById('nuevo-empleado-horario-info');
+    if (infoDiv) {
+      infoDiv.style.display = 'none';
     }
   }
   
@@ -1506,13 +2051,23 @@ const elements = {
       const nombre = document.getElementById('nuevo-empleado-nombre').value.trim();
       const apellido = document.getElementById('nuevo-empleado-apellido').value.trim();
       const area = document.getElementById('nuevo-empleado-area').value;
-      const horaEntrada = document.getElementById('nuevo-empleado-hora-entrada').value;
-      const horaSalida = document.getElementById('nuevo-empleado-hora-salida').value;
-      const tolerancia = parseInt(document.getElementById('nuevo-empleado-tolerancia').value, 10);
+      const horarioId = document.getElementById('nuevo-empleado-horario').value;
       
-      if (!nombre || !apellido || !area) {
+      if (!nombre || !apellido || !area || !horarioId) {
         if (elements.nuevoEmpleadoError) {
-          elements.nuevoEmpleadoError.textContent = 'Por favor complete todos los campos requeridos';
+          elements.nuevoEmpleadoError.textContent = 'Por favor complete todos los campos requeridos, incluyendo el horario';
+          elements.nuevoEmpleadoError.style.display = 'block';
+        }
+        return;
+      }
+      
+      // Obtener datos del horario seleccionado
+      const horarios = await window.electronAPI.obtenerHorarios();
+      const horarioSeleccionado = horarios.find(h => h.id === parseInt(horarioId, 10));
+      
+      if (!horarioSeleccionado) {
+        if (elements.nuevoEmpleadoError) {
+          elements.nuevoEmpleadoError.textContent = 'El horario seleccionado no es válido';
           elements.nuevoEmpleadoError.style.display = 'block';
         }
         return;
@@ -1528,9 +2083,10 @@ const elements = {
         nombre,
         apellido,
         area,
-        hora_entrada_esperada: horaEntrada,
-        hora_salida_esperada: horaSalida,
-        tolerancia_minutos: tolerancia
+        horario_id: parseInt(horarioId, 10),
+        hora_entrada_esperada: horarioSeleccionado.hora_entrada,
+        hora_salida_esperada: horarioSeleccionado.hora_salida,
+        tolerancia_minutos: horarioSeleccionado.tolerancia_minutos
       });
       
       if (resultado.error) {
@@ -1545,7 +2101,7 @@ const elements = {
       mostrarResultado({
         tipo: 'success',
         titulo: 'EMPLEADO CREADO',
-        mensaje: `${nombre} ${apellido} ha sido registrado con el código: ${resultado.qr_asignado}`
+        mensaje: `${nombre} ${apellido} ha sido registrado con el código: ${resultado.qr_asignado}${horarioSeleccionado ? ` con horario "${horarioSeleccionado.nombre}"` : ''}`
       });
       
       // Cerrar modal de nuevo empleado
@@ -1838,6 +2394,7 @@ const elements = {
       agregarListenerSeguro(elements.reporteRangoBtn, 'reporteRangoBtn', generarReportePorRango);
       agregarListenerSeguro(elements.configuracionBtn, 'configuracionBtn', mostrarConfiguracion);
       agregarListenerSeguro(elements.gestionarEmpleadosBtn, 'gestionarEmpleadosBtn', mostrarGestionEmpleados);
+      agregarListenerSeguro(elements.gestionarHorariosBtn, 'gestionarHorariosBtn', mostrarGestionHorarios);
       agregarListenerSeguro(elements.verificarCredencialBtn, 'verificarCredencialBtn', mostrarVerificarCredencial);
       
       if (elements.empleadosCerrarBtn) {
@@ -1853,7 +2410,7 @@ const elements = {
       }
       
       if (elements.empleadosNuevoBtn) {
-        elements.empleadosNuevoBtn.addEventListener('click', () => {
+        elements.empleadosNuevoBtn.addEventListener('click', async () => {
           if (elements.nuevoEmpleadoModal) {
             elements.nuevoEmpleadoModal.style.display = 'flex';
             // Limpiar formulario
@@ -1863,6 +2420,43 @@ const elements = {
             if (elements.nuevoEmpleadoError) {
               elements.nuevoEmpleadoError.style.display = 'none';
             }
+            // Cargar horarios en el selector
+            await cargarHorariosEnSelector();
+          }
+        });
+      }
+      
+      // Listener para el botón "Nuevo Horario" en el formulario de nuevo empleado
+      const nuevoEmpleadoCrearHorarioBtn = document.getElementById('nuevo-empleado-crear-horario');
+      if (nuevoEmpleadoCrearHorarioBtn) {
+        nuevoEmpleadoCrearHorarioBtn.addEventListener('click', () => {
+          // Cerrar modal de nuevo empleado
+          if (elements.nuevoEmpleadoModal) {
+            elements.nuevoEmpleadoModal.style.display = 'none';
+          }
+          // Abrir modal de horarios
+          mostrarGestionHorarios();
+          // Cambiar a la pestaña de horarios y abrir formulario
+          setTimeout(async () => {
+            cambiarTabHorarios();
+            await mostrarFormularioHorario();
+          }, 300);
+        });
+      }
+      
+      // Listener para cuando se selecciona un horario
+      const nuevoEmpleadoHorarioSelect = document.getElementById('nuevo-empleado-horario');
+      if (nuevoEmpleadoHorarioSelect) {
+        nuevoEmpleadoHorarioSelect.addEventListener('change', async () => {
+          const horarioId = nuevoEmpleadoHorarioSelect.value;
+          if (horarioId) {
+            const horarios = await window.electronAPI.obtenerHorarios();
+            const horario = horarios.find(h => h.id === parseInt(horarioId, 10));
+            if (horario) {
+              mostrarDetallesHorario(horario);
+            }
+          } else {
+            ocultarDetallesHorario();
           }
         });
       }
@@ -1908,6 +2502,61 @@ const elements = {
           if (e.key === 'Enter') {
             await verificarCredencial();
           }
+        });
+      }
+      
+      // Event listeners para horarios
+      if (elements.horariosTabHorarios) {
+        elements.horariosTabHorarios.addEventListener('click', () => {
+          cambiarTabHorarios('horarios');
+        });
+      }
+      if (elements.horariosTabAsignaciones) {
+        elements.horariosTabAsignaciones.addEventListener('click', () => {
+          cambiarTabHorarios('asignaciones');
+        });
+      }
+      if (elements.horariosCerrarBtn) {
+        elements.horariosCerrarBtn.addEventListener('click', () => {
+          if (elements.horariosModal) {
+            elements.horariosModal.style.display = 'none';
+          }
+        });
+      }
+      if (elements.horariosNuevoBtn) {
+        elements.horariosNuevoBtn.addEventListener('click', () => {
+          mostrarFormularioHorario();
+        });
+      }
+      if (elements.horariosNuevaAsignacionBtn) {
+        elements.horariosNuevaAsignacionBtn.addEventListener('click', () => {
+          mostrarFormularioAsignacion();
+        });
+      }
+      if (elements.horarioFormCancelBtn) {
+        elements.horarioFormCancelBtn.addEventListener('click', () => {
+          if (elements.horarioFormModal) {
+            elements.horarioFormModal.style.display = 'none';
+          }
+        });
+      }
+      if (elements.asignacionFormCancelBtn) {
+        elements.asignacionFormCancelBtn.addEventListener('click', () => {
+          if (elements.asignacionFormModal) {
+            elements.asignacionFormModal.style.display = 'none';
+          }
+        });
+      }
+      if (elements.horarioForm) {
+        elements.horarioForm.addEventListener('submit', async (e) => {
+          e.preventDefault();
+          await guardarHorario();
+        });
+      }
+      if (elements.asignacionForm) {
+        elements.asignacionForm.addEventListener('submit', async (e) => {
+          e.preventDefault();
+          await guardarAsignacion();
         });
       }
       

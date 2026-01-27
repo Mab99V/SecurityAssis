@@ -425,7 +425,7 @@
             font-size: 14px;
         }
         
-        #auth-modal, #config-modal, #rango-modal, #empleados-modal, #nuevo-empleado-modal, #verificar-credencial-modal {
+        #auth-modal, #config-modal, #rango-modal, #empleados-modal, #nuevo-empleado-modal, #verificar-credencial-modal, #horarios-modal, #horario-form-modal, #asignacion-form-modal {
             position: fixed;
             top: 0;
             left: 0;
@@ -436,6 +436,26 @@
             justify-content: center;
             align-items: center;
             z-index: 1000;
+        }
+        
+        .tab-button {
+            transition: all 0.3s;
+        }
+        
+        .tab-button.active {
+            background: #3498db !important;
+        }
+        
+        .tab-button:not(.active) {
+            background: #95a5a6 !important;
+        }
+        
+        .tab-button:hover {
+            opacity: 0.9;
+        }
+        
+        .horarios-seccion {
+            min-height: 300px;
         }
         
         .empleado-item {
@@ -816,6 +836,10 @@
                     <i class="fas fa-users"></i>
                     <span>Gestionar Empleados</span>
                 </div>
+                <div id="gestionar-horarios" class="control-card secondary">
+                    <i class="fas fa-clock"></i>
+                    <span>Horarios y Turnos</span>
+                </div>
                 <div id="verificar-credencial" class="control-card secondary">
                     <i class="fas fa-shield-alt"></i>
                     <span>Verificar Credencial</span>
@@ -1015,16 +1039,22 @@
                     </select>
                 </div>
                 <div class="form-group">
-                    <label for="nuevo-empleado-hora-entrada">Hora de Entrada (HH:MM):</label>
-                    <input type="time" id="nuevo-empleado-hora-entrada" value="09:00" required>
+                    <label for="nuevo-empleado-horario">Horario:</label>
+                    <div style="display: flex; gap: 10px; align-items: flex-end;">
+                        <select id="nuevo-empleado-horario" style="flex: 1;" required>
+                            <option value="">Cargando horarios...</option>
+                        </select>
+                        <button type="button" id="nuevo-empleado-crear-horario" class="btn-secondary" style="padding: 10px 15px; white-space: nowrap;">
+                            <i class="fas fa-plus"></i> Nuevo Horario
+                        </button>
+                    </div>
+                    <small style="display: block; margin-top: 5px; color: #666;">
+                        Seleccione un horario existente o cree uno nuevo. El horario define entrada, salida y tolerancia.
+                    </small>
                 </div>
-                <div class="form-group">
-                    <label for="nuevo-empleado-hora-salida">Hora de Salida (HH:MM):</label>
-                    <input type="time" id="nuevo-empleado-hora-salida" value="17:00" required>
-                </div>
-                <div class="form-group">
-                    <label for="nuevo-empleado-tolerancia">Tolerancia (minutos):</label>
-                    <input type="number" id="nuevo-empleado-tolerancia" value="10" min="0" max="60" required>
+                <div id="nuevo-empleado-horario-info" style="display: none; padding: 10px; background-color: #e3f2fd; border-radius: 6px; margin-top: 10px; font-size: 12px;">
+                    <strong>Horario seleccionado:</strong>
+                    <div id="nuevo-empleado-horario-detalles"></div>
                 </div>
                 <div style="display: flex; gap: 10px; margin-top: 15px;">
                     <button type="submit" class="btn-success" style="flex: 1;">
@@ -1072,6 +1102,156 @@
         </div>
     </div>
 
+    <!-- Modal de gestión de horarios y turnos -->
+    <div id="horarios-modal">
+        <div class="auth-container" style="max-width: 1000px; max-height: 90vh; overflow-y: auto;">
+            <h2><i class="fas fa-clock"></i> Gestión de Horarios y Turnos</h2>
+            
+            <!-- Pestañas -->
+            <div style="display: flex; gap: 10px; margin-bottom: 20px; border-bottom: 2px solid #e0e0e0;">
+                <button id="horarios-tab-horarios" class="tab-button active" style="padding: 10px 20px; border: none; background: #3498db; color: white; cursor: pointer; border-radius: 5px 5px 0 0;">
+                    <i class="fas fa-clock"></i> Horarios
+                </button>
+                <button id="horarios-tab-asignaciones" class="tab-button" style="padding: 10px 20px; border: none; background: #95a5a6; color: white; cursor: pointer; border-radius: 5px 5px 0 0;">
+                    <i class="fas fa-calendar-alt"></i> Asignaciones de Turnos
+                </button>
+            </div>
+
+            <!-- Sección de Horarios -->
+            <div id="horarios-seccion-horarios" class="horarios-seccion">
+                <div style="display: flex; gap: 10px; margin-bottom: 20px;">
+                    <button type="button" id="horarios-nuevo-btn" class="btn-success">
+                        <i class="fas fa-plus"></i> Nuevo Horario
+                    </button>
+                </div>
+                <div id="horarios-lista" style="margin-top: 20px;">
+                    <!-- Lista de horarios se cargará aquí -->
+                </div>
+            </div>
+
+            <!-- Sección de Asignaciones -->
+            <div id="horarios-seccion-asignaciones" class="horarios-seccion" style="display: none;">
+                <div style="display: flex; gap: 10px; margin-bottom: 20px;">
+                    <button type="button" id="horarios-nueva-asignacion-btn" class="btn-success">
+                        <i class="fas fa-plus"></i> Nueva Asignación
+                    </button>
+                </div>
+                <div id="horarios-asignaciones-lista" style="margin-top: 20px;">
+                    <!-- Lista de asignaciones se cargará aquí -->
+                </div>
+            </div>
+
+            <div style="display: flex; gap: 10px; margin-top: 20px;">
+                <button type="button" id="horarios-cerrar-btn" class="btn-secondary" style="flex: 1;">
+                    <i class="fas fa-times"></i> Cerrar
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal para crear/editar horario -->
+    <div id="horario-form-modal">
+        <div class="auth-container" style="max-width: 500px;">
+            <h2 id="horario-form-title">Nuevo Horario</h2>
+            <div id="horario-form-error" class="error-auth" style="display: none;"></div>
+            <form id="horario-form">
+                <div class="form-group">
+                    <label for="horario-nombre">Nombre del Horario:</label>
+                    <input type="text" id="horario-nombre" placeholder="Ej: Mañana, Tarde, Noche" required>
+                </div>
+                <div class="form-group">
+                    <label for="horario-entrada">Hora de Entrada (HH:MM):</label>
+                    <input type="time" id="horario-entrada" value="09:00" required>
+                </div>
+                <div class="form-group">
+                    <label for="horario-salida">Hora de Salida (HH:MM):</label>
+                    <input type="time" id="horario-salida" value="17:00" required>
+                </div>
+                <div class="form-group">
+                    <label for="horario-tolerancia">Tolerancia (minutos):</label>
+                    <input type="number" id="horario-tolerancia" value="10" min="0" max="60" required>
+                </div>
+                <div class="form-group">
+                    <label for="horario-descripcion">Descripción (opcional):</label>
+                    <textarea id="horario-descripcion" rows="3" placeholder="Ej: Turno matutino de 7:00 a 15:00"></textarea>
+                </div>
+                <div class="checkbox-group" style="margin: 15px 0; padding: 15px; background-color: #f8f9fa; border-radius: 6px;">
+                    <input type="checkbox" id="horario-tiene-comida" onchange="toggleIntervaloComida()">
+                    <label for="horario-tiene-comida" style="font-weight: bold;">Incluir intervalo de comida</label>
+                    <p style="margin: 5px 0 0 0; font-size: 12px; color: #666;">Permite registrar 4 eventos: entrada, salida a comer, entrada después de comer, salida final</p>
+                </div>
+                <div id="horario-intervalo-comida" style="display: none; padding: 15px; background-color: #fff3cd; border-radius: 6px; border-left: 3px solid #ffc107;">
+                    <div class="form-group">
+                        <label for="horario-salida-comida">Hora de Salida a Comer (HH:MM):</label>
+                        <input type="time" id="horario-salida-comida" value="12:30">
+                        <small style="display: block; margin-top: 5px; color: #666;">Hora a la que el empleado sale a comer</small>
+                    </div>
+                    <div class="form-group">
+                        <label for="horario-entrada-comida">Hora de Entrada después de Comer (HH:MM):</label>
+                        <input type="time" id="horario-entrada-comida" value="14:30">
+                        <small style="display: block; margin-top: 5px; color: #666;">Hora a la que el empleado regresa de comer</small>
+                    </div>
+                </div>
+                <div style="display: flex; gap: 10px; margin-top: 15px;">
+                    <button type="submit" class="btn-success" style="flex: 1;">
+                        <i class="fas fa-save"></i> Guardar
+                    </button>
+                    <button type="button" id="horario-form-cancel-btn" class="btn-secondary" style="flex: 1;">
+                        <i class="fas fa-times"></i> Cancelar
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal para crear/editar asignación de turno -->
+    <div id="asignacion-form-modal">
+        <div class="auth-container" style="max-width: 500px;">
+            <h2 id="asignacion-form-title">Nueva Asignación de Turno</h2>
+            <div id="asignacion-form-error" class="error-auth" style="display: none;"></div>
+            <form id="asignacion-form">
+                <div class="form-group">
+                    <label for="asignacion-empleado">Empleado:</label>
+                    <select id="asignacion-empleado" required>
+                        <option value="">Seleccione un empleado</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="asignacion-horario">Horario:</label>
+                    <select id="asignacion-horario" required>
+                        <option value="">Seleccione un horario</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="asignacion-fecha-inicio">Fecha de Inicio:</label>
+                    <input type="date" id="asignacion-fecha-inicio" required>
+                </div>
+                <div class="form-group">
+                    <label for="asignacion-fecha-fin">Fecha de Fin (opcional, dejar vacío para indefinido):</label>
+                    <input type="date" id="asignacion-fecha-fin">
+                </div>
+                <div style="display: flex; gap: 10px; margin-top: 15px;">
+                    <button type="submit" class="btn-success" style="flex: 1;">
+                        <i class="fas fa-save"></i> Guardar
+                    </button>
+                    <button type="button" id="asignacion-form-cancel-btn" class="btn-secondary" style="flex: 1;">
+                        <i class="fas fa-times"></i> Cancelar
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        // Función para mostrar/ocultar intervalo de comida
+        function toggleIntervaloComida() {
+            const checkbox = document.getElementById('horario-tiene-comida');
+            const intervaloDiv = document.getElementById('horario-intervalo-comida');
+            if (checkbox && intervaloDiv) {
+                intervaloDiv.style.display = checkbox.checked ? 'block' : 'none';
+            }
+        }
+    </script>
     <script src="./renderer.js"></script>
 </body>
 </html>

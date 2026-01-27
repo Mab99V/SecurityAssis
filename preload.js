@@ -19,6 +19,17 @@ contextBridge.exposeInMainWorld('electronAPI', {
   crearEmpleado: (data) => ipcRenderer.invoke('crear-empleado', data),
   eliminarEmpleado: (id) => ipcRenderer.invoke('eliminar-empleado', id),
   subirFotoEmpleado: (data) => ipcRenderer.invoke('subir-foto-empleado', data),
+  // Horarios
+  obtenerHorarios: () => ipcRenderer.invoke('obtener-horarios'),
+  crearHorario: (data) => ipcRenderer.invoke('crear-horario', data),
+  actualizarHorario: (id, data) => ipcRenderer.invoke('actualizar-horario', { id, datos: data }),
+  eliminarHorario: (id) => ipcRenderer.invoke('eliminar-horario', id),
+  // Asignaciones de turnos
+  obtenerAsignacionesEmpleado: (empleadoId) => ipcRenderer.invoke('obtener-asignaciones-empleado', empleadoId),
+  obtenerAsignacionesActivas: () => ipcRenderer.invoke('obtener-asignaciones-activas'),
+  crearAsignacionTurno: (data) => ipcRenderer.invoke('crear-asignacion-turno', data),
+  actualizarAsignacionTurno: (id, data) => ipcRenderer.invoke('actualizar-asignacion-turno', { id, datos: data }),
+  eliminarAsignacionTurno: (id) => ipcRenderer.invoke('eliminar-asignacion-turno', id),
   generarCredencial: (data) => ipcRenderer.invoke('generar-credencial', data),
   generarCredencialesTodos: (data) => ipcRenderer.invoke('generar-credenciales-todos', data),
   verificarCredencial: (token) => ipcRenderer.invoke('verificar-credencial', token),

@@ -788,6 +788,89 @@ app.whenReady().then(() => {
       });
     });
 
+    // ========== HANDLERS DE HORARIOS ==========
+    ipcMain.handle('obtener-horarios', async () => {
+      return new Promise(resolve => {
+        db.obtenerHorarios((err, result) => {
+          if (err) resolve({ error: "Error al obtener horarios" });
+          else resolve(result);
+        });
+      });
+    });
+
+    ipcMain.handle('crear-horario', async (_, datos) => {
+      return new Promise((resolve, reject) => {
+        db.crearHorario(datos, (err, resultado) => {
+          if (err) return reject(err);
+          resolve(resultado);
+        });
+      });
+    });
+
+    ipcMain.handle('actualizar-horario', async (_, { id, datos }) => {
+      return new Promise((resolve, reject) => {
+        db.actualizarHorario(id, datos, (err, resultado) => {
+          if (err) return reject(err);
+          resolve(resultado);
+        });
+      });
+    });
+
+    ipcMain.handle('eliminar-horario', async (_, id) => {
+      return new Promise((resolve, reject) => {
+        db.eliminarHorario(id, (err, resultado) => {
+          if (err) return reject(err);
+          resolve(resultado);
+        });
+      });
+    });
+
+    // ========== HANDLERS DE ASIGNACIONES DE TURNOS ==========
+    ipcMain.handle('obtener-asignaciones-empleado', async (_, empleadoId) => {
+      return new Promise(resolve => {
+        db.obtenerAsignacionesEmpleado(empleadoId, (err, result) => {
+          if (err) resolve({ error: "Error al obtener asignaciones" });
+          else resolve(result);
+        });
+      });
+    });
+
+    ipcMain.handle('obtener-asignaciones-activas', async () => {
+      return new Promise(resolve => {
+        db.obtenerAsignacionesActivas((err, result) => {
+          if (err) resolve({ error: "Error al obtener asignaciones activas" });
+          else resolve(result);
+        });
+      });
+    });
+
+    ipcMain.handle('crear-asignacion-turno', async (_, datos) => {
+      return new Promise((resolve, reject) => {
+        db.crearAsignacionTurno(datos, (err, resultado) => {
+          if (err) return reject(err);
+          resolve(resultado);
+        });
+      });
+    });
+
+    ipcMain.handle('actualizar-asignacion-turno', async (_, { id, datos }) => {
+      return new Promise((resolve, reject) => {
+        db.actualizarAsignacionTurno(id, datos, (err, resultado) => {
+          if (err) return reject(err);
+          resolve(resultado);
+        });
+      });
+    });
+
+    ipcMain.handle('eliminar-asignacion-turno', async (_, id) => {
+      return new Promise((resolve, reject) => {
+        db.eliminarAsignacionTurno(id, (err, resultado) => {
+          if (err) return reject(err);
+          resolve(resultado);
+        });
+      });
+    });
+
     // Subir foto de empleado (guardar archivo)
     ipcMain.handle('subir-foto-empleado', async (_, { empleadoId, fotoData, nombreArchivo }) => {
       return new Promise(async (resolve) => {
