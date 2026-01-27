@@ -6,7 +6,8 @@
   "scripts": {
     "start": "electron .",
     "build": "electron-builder --publish=never",
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "limpiar-bd": "node limpiar_bd.js"
   },
   "keywords": [],
   "author": "",
@@ -19,7 +20,9 @@
   "dependencies": {
     "html5-qrcode": "^2.3.8",
     "pdfkit": "^0.17.1",
-    "sqlite3": "^5.1.7"
+    "sqlite3": "^5.1.7",
+    "bwip-js": "^4.2.0",
+    "qrcode": "^1.5.3"
   },
   "build": {
     "appId": "com.tuempresa.asistencia",

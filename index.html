@@ -37,7 +37,7 @@
         .container {
             display: grid;
             grid-template-columns: 1fr 1fr;
-            grid-template-rows: auto auto 1fr;
+            grid-template-rows: auto auto 2fr;
             gap: 20px;
             padding: 20px;
             max-width: 1400px;
@@ -88,32 +88,160 @@
             gap: 15px;
         }
         
-        .historial-container {
-            grid-area: historial;
-            background-color: white;
-            padding: 20px;
-            border-radius: 8px;
-            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
-            overflow-y: auto;
+        .controls-container h2 {
+            margin-bottom: 10px;
+            color: var(--secondary);
+            font-size: 20px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
         }
         
-        .qr-reader {
-            width: 100%;
-            height: 300px;
-            background-color: #f0f0f0;
-            border: 2px dashed var(--gray);
-            border-radius: 8px;
+        .controls-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 12px;
+            margin-top: 10px;
+        }
+        
+        .control-card {
+            background: linear-gradient(135deg, #ffffff 0%, #f8f9fa 100%);
+            border: 2px solid #e9ecef;
+            border-radius: 10px;
+            padding: 16px;
+            cursor: pointer;
+            transition: all 0.3s ease;
             display: flex;
-            justify-content: center;
+            flex-direction: column;
             align-items: center;
-            margin-bottom: 15px;
+            justify-content: center;
+            text-align: center;
+            min-height: 100px;
             position: relative;
             overflow: hidden;
         }
         
-        .camera-preview-text {
-            text-align: center;
-            color: var(--gray);
+        .control-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 4px;
+            background: var(--primary);
+            transform: scaleX(0);
+            transition: transform 0.3s ease;
+        }
+        
+        .control-card:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.1);
+            border-color: var(--primary);
+        }
+        
+        .control-card:hover::before {
+            transform: scaleX(1);
+        }
+        
+        .control-card.primary {
+            background: linear-gradient(135deg, var(--success) 0%, var(--success-hover) 100%);
+            color: white;
+            border-color: var(--success);
+            grid-column: 1 / -1;
+        }
+        
+        .control-card.primary::before {
+            background: rgba(255, 255, 255, 0.3);
+        }
+        
+        .control-card.warning {
+            background: linear-gradient(135deg, var(--warning) 0%, var(--warning-hover) 100%);
+            color: white;
+            border-color: var(--warning);
+            grid-column: 1 / -1;
+        }
+        
+        .control-card.warning::before {
+            background: rgba(255, 255, 255, 0.3);
+        }
+        
+        .control-card.secondary {
+            background: linear-gradient(135deg, #ffffff 0%, #f8f9fa 100%);
+            color: var(--dark);
+        }
+        
+        .control-card i {
+            font-size: 28px;
+            margin-bottom: 10px;
+            display: block;
+        }
+        
+        .control-card.primary i,
+        .control-card.warning i {
+            color: white;
+        }
+        
+        .control-card.secondary i {
+            color: var(--primary);
+        }
+        
+        .control-card span {
+            font-size: 14px;
+            font-weight: 600;
+            line-height: 1.3;
+        }
+        
+        .control-card.primary span,
+        .control-card.warning span {
+            color: white;
+        }
+        
+        .control-card:active {
+            transform: translateY(-1px);
+        }
+        
+        .control-card:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none;
+        }
+        
+        .control-card:disabled:hover {
+            transform: none;
+            box-shadow: none;
+        }
+        
+        .historial-container {
+            grid-area: historial;
+            background-color: white;
+            padding: 30px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
+            overflow-y: auto;
+            min-height: 400px;
+        }
+        
+        .historial-container h2 {
+            font-size: 28px;
+            margin-bottom: 20px;
+        }
+        
+        .barcode-input-container {
+            width: 100%;
+            margin-bottom: 15px;
+        }
+        
+        .barcode-input-wrapper {
+            background-color: #f8f9fa;
+            padding: 20px;
+            border-radius: 8px;
+            border: 2px solid #e0e0e0;
+        }
+        
+        .barcode-input-wrapper input:focus {
+            outline: none;
+            border-color: #2ecc71;
+            box-shadow: 0 0 0 3px rgba(46, 204, 113, 0.1);
         }
         
         .resultado {
@@ -206,6 +334,24 @@
             background-color: var(--warning-hover);
         }
         
+        /* Mantener estilos de botones para modales */
+        .auth-container button,
+        .config-container button,
+        .rango-container button {
+            padding: 12px 20px;
+            border: none;
+            border-radius: 6px;
+            background-color: var(--primary);
+            color: white;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.3s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+        
         .estado-dia {
             padding: 10px;
             border-radius: 6px;
@@ -234,10 +380,11 @@
             width: 100%;
             border-collapse: collapse;
             margin-top: 15px;
+            font-size: 16px;
         }
         
         th, td {
-            padding: 12px 15px;
+            padding: 16px 20px;
             text-align: left;
             border-bottom: 1px solid #eee;
         }
@@ -245,7 +392,12 @@
         th {
             background-color: var(--light);
             color: var(--dark);
-            font-weight: 500;
+            font-weight: 600;
+            font-size: 18px;
+        }
+        
+        td {
+            font-size: 16px;
         }
         
         .completo {
@@ -273,7 +425,7 @@
             font-size: 14px;
         }
         
-        #auth-modal {
+        #auth-modal, #config-modal, #rango-modal, #empleados-modal, #nuevo-empleado-modal, #verificar-credencial-modal {
             position: fixed;
             top: 0;
             left: 0;
@@ -284,6 +436,49 @@
             justify-content: center;
             align-items: center;
             z-index: 1000;
+        }
+        
+        .empleado-item {
+            display: flex;
+            align-items: center;
+            padding: 15px;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            margin-bottom: 10px;
+            background-color: #f9f9f9;
+        }
+        
+        .empleado-foto-preview {
+            width: 80px;
+            height: 100px;
+            object-fit: cover;
+            border-radius: 4px;
+            margin-right: 15px;
+            border: 2px solid #ddd;
+        }
+        
+        .empleado-info {
+            flex: 1;
+        }
+        
+        .empleado-acciones {
+            display: flex;
+            gap: 10px;
+        }
+        
+        .foto-placeholder {
+            width: 80px;
+            height: 100px;
+            background-color: #e0e0e0;
+            border: 2px dashed #999;
+            border-radius: 4px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #666;
+            font-size: 12px;
+            text-align: center;
+            margin-right: 15px;
         }
         
         .auth-container {
@@ -304,6 +499,253 @@
             border-left: 4px solid #e74c3c;
             display: none;
         }
+        
+        .form-group {
+            margin-bottom: 15px;
+        }
+        
+        .form-group label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: 500;
+            color: #2c3e50;
+        }
+        
+        .form-group input,
+        .form-group select {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 14px;
+            box-sizing: border-box;
+        }
+        
+        .form-group select {
+            background-color: white;
+            cursor: pointer;
+        }
+        
+        .form-group select:focus {
+            outline: none;
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(52, 152, 219, 0.1);
+        }
+        
+        .form-group input:focus {
+            outline: none;
+            border-color: #3498db;
+            box-shadow: 0 0 0 2px rgba(52, 152, 219, 0.2);
+        }
+        
+        .form-group input[type="checkbox"] {
+            width: auto;
+            margin-right: 8px;
+        }
+        
+        .checkbox-group {
+            display: flex;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+        
+        .checkbox-group label {
+            margin-bottom: 0;
+            font-weight: normal;
+            cursor: pointer;
+        }
+        
+        #retardo-modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.8);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 2000;
+            animation: fadeIn 0.3s ease-in;
+        }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+        
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+        }
+        
+        .retardo-container {
+            background: linear-gradient(135deg, #e74c3c 0%, #c0392b 100%);
+            padding: 60px 80px;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(231, 76, 60, 0.5);
+            text-align: center;
+            color: white;
+            animation: pulse 2s infinite;
+            max-width: 90%;
+        }
+        
+        .retardo-container h1 {
+            font-size: 72px;
+            font-weight: bold;
+            margin: 0 0 20px 0;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.3);
+        }
+        
+        .retardo-container .retardo-icon {
+            font-size: 100px;
+            margin-bottom: 20px;
+            animation: bounce 1s infinite;
+        }
+        
+        @keyframes bounce {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-20px); }
+        }
+        
+        .retardo-container .retardo-minutos {
+            font-size: 96px;
+            font-weight: bold;
+            margin: 20px 0;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.3);
+        }
+        
+        .retardo-container .retardo-texto {
+            font-size: 32px;
+            margin-top: 20px;
+            opacity: 0.95;
+        }
+        
+        .retardo-container .empleado-info {
+            font-size: 24px;
+            margin-top: 30px;
+            opacity: 0.9;
+        }
+        
+        #correcto-modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.8);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 2000;
+            animation: fadeIn 0.3s ease-in;
+        }
+        
+        @keyframes checkmark {
+            0% { transform: scale(0) rotate(45deg); opacity: 0; }
+            50% { transform: scale(1.2) rotate(45deg); opacity: 1; }
+            100% { transform: scale(1) rotate(45deg); opacity: 1; }
+        }
+        
+        @keyframes successPulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.1); }
+        }
+        
+        .correcto-container {
+            background: linear-gradient(135deg, #2ecc71 0%, #27ae60 100%);
+            padding: 60px 80px;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(46, 204, 113, 0.5);
+            text-align: center;
+            color: white;
+            animation: successPulse 2s infinite;
+            max-width: 90%;
+        }
+        
+        .correcto-container h1 {
+            font-size: 72px;
+            font-weight: bold;
+            margin: 0 0 20px 0;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.3);
+        }
+        
+        .correcto-container .correcto-icon {
+            font-size: 120px;
+            margin-bottom: 20px;
+            animation: checkmark 0.6s ease-out;
+        }
+        
+        .correcto-container .correcto-texto {
+            font-size: 48px;
+            margin-top: 20px;
+            font-weight: bold;
+            opacity: 0.95;
+        }
+        
+        .correcto-container .empleado-info {
+            font-size: 24px;
+            margin-top: 30px;
+            opacity: 0.9;
+        }
+        
+        #salida-fuera-modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.8);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 2000;
+            animation: fadeIn 0.3s ease-in;
+        }
+        
+        .salida-fuera-container {
+            background: linear-gradient(135deg, #f39c12 0%, #e67e22 100%);
+            padding: 60px 80px;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(243, 156, 18, 0.5);
+            text-align: center;
+            color: white;
+            animation: pulse 2s infinite;
+            max-width: 90%;
+        }
+        
+        .salida-fuera-container h1 {
+            font-size: 72px;
+            font-weight: bold;
+            margin: 0 0 20px 0;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.3);
+        }
+        
+        .salida-fuera-container .salida-fuera-icon {
+            font-size: 100px;
+            margin-bottom: 20px;
+            animation: bounce 1s infinite;
+        }
+        
+        .salida-fuera-container .salida-fuera-texto {
+            font-size: 36px;
+            margin-top: 20px;
+            font-weight: bold;
+            opacity: 0.95;
+        }
+        
+        .salida-fuera-container .salida-fuera-minutos {
+            font-size: 64px;
+            font-weight: bold;
+            margin: 20px 0;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.3);
+        }
+        
+        .salida-fuera-container .empleado-info {
+            font-size: 24px;
+            margin-top: 30px;
+            opacity: 0.9;
+        }
     </style>
 </head>
 <body>
@@ -316,17 +758,27 @@
         </header>
 
         <div class="scanner-container">
-            <h2><i class="fas fa-qrcode"></i> Escáner QR</h2>
-            <div class="qr-reader" id="qr-reader">
-                <p class="camera-preview-text" id="camera-preview-text">
-                    <i class="fas fa-camera"></i><br>
-                    Vista previa de la cámara
-                </p>
+            <h2><i class="fas fa-barcode"></i> Escáner de Código de Barras</h2>
+            <div class="barcode-input-container">
+                <div class="barcode-input-wrapper">
+                    <label for="barcode-input" style="display: block; margin-bottom: 10px; font-weight: 500;">
+                        <i class="fas fa-barcode"></i> Escanee el código de barras del empleado:
+                    </label>
+                    <input 
+                        type="text" 
+                        id="barcode-input" 
+                        autocomplete="off"
+                        placeholder="Pase el código de barras por el escáner..."
+                        style="width: 100%; padding: 15px; font-size: 18px; border: 2px solid #3498db; border-radius: 8px; text-align: center; letter-spacing: 2px;"
+                    />
+                    <div style="margin-top: 10px; text-align: center; color: #7f8c8d; font-size: 14px;">
+                        <i class="fas fa-info-circle"></i> El escáner SICAR funcionará automáticamente
+                    </div>
+                </div>
             </div>
-            <button id="scan-btn"><i class="fas fa-camera"></i> Iniciar Escaneo</button>
             <div class="resultado" id="resultado">
                 <div class="instrucciones">
-                    <p>Escanea el código QR del empleado</p>
+                    <p>Escanea el código de barras del empleado</p>
                     <p>El sistema registrará automáticamente entrada y salida</p>
                 </div>
             </div>
@@ -335,15 +787,40 @@
         <div class="controls-container">
             <h2><i class="fas fa-cog"></i> Controles</h2>
             <div class="estado-dia" id="estado-dia"></div>
-            <button id="iniciar-dia" class="btn-success">
-                <i class="fas fa-calendar-day"></i> Iniciar Día
-            </button>
-            <button id="cerrar-dia" class="btn-warning">
-                <i class="fas fa-calendar-check"></i> Cerrar Día
-            </button>
-            <button id="generar-pdf" class="btn-secondary">
-                <i class="fas fa-file-pdf"></i> Generar PDF
-            </button>
+            <div class="controls-grid">
+                <div id="iniciar-dia" class="control-card primary">
+                    <i class="fas fa-calendar-day"></i>
+                    <span>Iniciar Día</span>
+                </div>
+                <div id="cerrar-dia" class="control-card warning">
+                    <i class="fas fa-calendar-check"></i>
+                    <span>Cerrar Día</span>
+                </div>
+                <div id="generar-pdf" class="control-card secondary">
+                    <i class="fas fa-file-pdf"></i>
+                    <span>Generar PDF</span>
+                </div>
+                <div id="cierre-semana" class="control-card secondary">
+                    <i class="fas fa-calendar-week"></i>
+                    <span>Cierre de Semana</span>
+                </div>
+                <div id="reporte-rango" class="control-card secondary">
+                    <i class="fas fa-calendar-alt"></i>
+                    <span>Reporte por Rango</span>
+                </div>
+                <div id="configuracion" class="control-card secondary">
+                    <i class="fas fa-cog"></i>
+                    <span>Configuración</span>
+                </div>
+                <div id="gestionar-empleados" class="control-card secondary">
+                    <i class="fas fa-users"></i>
+                    <span>Gestionar Empleados</span>
+                </div>
+                <div id="verificar-credencial" class="control-card secondary">
+                    <i class="fas fa-shield-alt"></i>
+                    <span>Verificar Credencial</span>
+                </div>
+            </div>
         </div>
 
         <div class="historial-container">
@@ -366,14 +843,235 @@
                     <label for="auth-pass">Contraseña:</label>
                     <input type="password" id="auth-pass" required>
                 </div>
-                <button type="submit" class="btn-success">
-                    <i class="fas fa-sign-in-alt"></i> Ingresar
+                <div style="display: flex; gap: 10px; margin-top: 15px;">
+                    <button type="submit" class="btn-success" style="flex: 1;">
+                        <i class="fas fa-sign-in-alt"></i> Ingresar
+                    </button>
+                    <button type="button" id="auth-cancel-btn" class="btn-secondary" style="flex: 1;">
+                        <i class="fas fa-times"></i> Cancelar
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal de retardo grande -->
+    <div id="retardo-modal">
+        <div class="retardo-container">
+            <div class="retardo-icon">
+                <i class="fas fa-exclamation-triangle"></i>
+            </div>
+            <h1>¡RETARDO!</h1>
+            <div class="retardo-minutos" id="retardo-minutos">0</div>
+            <div class="retardo-texto">MINUTOS DE RETARDO</div>
+            <div class="empleado-foto-container" id="retardo-foto-container" style="display: none;">
+                <img id="retardo-foto" src="" alt="Foto del empleado" style="width: 200px; height: 240px; object-fit: cover; border-radius: 10px; border: 3px solid #fff; box-shadow: 0 4px 10px rgba(0,0,0,0.3);">
+            </div>
+            <div class="empleado-info" id="retardo-empleado"></div>
+        </div>
+    </div>
+
+    <!-- Modal de correcto grande -->
+    <div id="correcto-modal">
+        <div class="correcto-container">
+            <div class="correcto-icon">
+                <i class="fas fa-check-circle"></i>
+            </div>
+            <h1>¡CORRECTO!</h1>
+            <div class="correcto-texto" id="correcto-texto">ACCESO CORRECTO</div>
+            <div class="empleado-foto-container" id="correcto-foto-container" style="display: none;">
+                <img id="correcto-foto" src="" alt="Foto del empleado" style="width: 200px; height: 240px; object-fit: cover; border-radius: 10px; border: 3px solid #fff; box-shadow: 0 4px 10px rgba(0,0,0,0.3);">
+            </div>
+            <div class="empleado-info" id="correcto-empleado"></div>
+        </div>
+    </div>
+
+    <!-- Modal de salida fuera de horario -->
+    <div id="salida-fuera-modal">
+        <div class="salida-fuera-container">
+            <div class="salida-fuera-icon">
+                <i class="fas fa-exclamation-triangle"></i>
+            </div>
+            <h1>¡ATENCIÓN!</h1>
+            <div class="salida-fuera-texto">SALIENDO FUERA DE TU HORARIO LABORAL</div>
+            <div class="salida-fuera-minutos" id="salida-fuera-minutos">0</div>
+            <div class="salida-fuera-texto" style="font-size: 28px; margin-top: 10px;">MINUTOS EXTRA</div>
+            <div class="empleado-foto-container" id="salida-fuera-foto-container" style="display: none;">
+                <img id="salida-fuera-foto" src="" alt="Foto del empleado" style="width: 200px; height: 240px; object-fit: cover; border-radius: 10px; border: 3px solid #fff; box-shadow: 0 4px 10px rgba(0,0,0,0.3);">
+            </div>
+            <div class="empleado-info" id="salida-fuera-empleado"></div>
+        </div>
+    </div>
+
+    <!-- Modal de rango de fechas -->
+    <div id="rango-modal">
+        <div class="auth-container" style="max-width: 500px;">
+            <div id="rango-error" class="error-auth"></div>
+            <h2 id="rango-title">Seleccionar Rango de Fechas</h2>
+            <form id="rango-form">
+                <div class="form-group">
+                    <label for="rango-fecha-inicio">Fecha de inicio:</label>
+                    <input type="date" id="rango-fecha-inicio" required>
+                </div>
+                <div class="form-group">
+                    <label for="rango-fecha-fin">Fecha de fin:</label>
+                    <input type="date" id="rango-fecha-fin" required>
+                </div>
+                <div style="display: flex; gap: 10px; margin-top: 15px;">
+                    <button type="submit" class="btn-success" style="flex: 1;">
+                        <i class="fas fa-file-pdf"></i> Generar Reporte
+                    </button>
+                    <button type="button" id="rango-cancel-btn" class="btn-secondary" style="flex: 1;">
+                        <i class="fas fa-times"></i> Cancelar
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal para verificar credencial -->
+    <div id="verificar-credencial-modal">
+        <div class="auth-container" style="max-width: 500px;">
+            <h2><i class="fas fa-shield-alt"></i> Verificar Credencial Digital</h2>
+            <div id="verificar-credencial-error" class="error-auth" style="display: none;"></div>
+            <div id="verificar-credencial-resultado" style="margin-top: 20px;"></div>
+            <div style="margin-top: 20px;">
+                <label style="display: block; margin-bottom: 10px; font-weight: 500;">
+                    <i class="fas fa-qrcode"></i> Escanea el código QR de verificación de la credencial:
+                </label>
+                <div style="background-color: #f8f9fa; padding: 10px; border-radius: 6px; margin-bottom: 10px; font-size: 12px; color: #666;">
+                    <i class="fas fa-info-circle"></i> <strong>Instrucciones:</strong> Puede escanear el código QR de verificación (segunda página de la credencial) para verificación criptográfica completa, o el código de barras del empleado para verificación básica.
+                </div>
+                <div style="background-color: #fff3cd; padding: 10px; border-radius: 6px; margin-bottom: 10px; font-size: 11px; color: #856404; border-left: 3px solid #ffc107;">
+                    <i class="fas fa-exclamation-triangle"></i> <strong>Nota:</strong> El código QR de verificación proporciona seguridad criptográfica y garantiza la autenticidad de la credencial. El código de barras solo verifica que el empleado existe en el sistema.
+                </div>
+                <input 
+                    type="text" 
+                    id="verificar-credencial-input" 
+                    placeholder="Escanee el código QR de verificación o el código de barras del empleado..."
+                    style="width: 100%; padding: 12px; border: 2px solid #ddd; border-radius: 6px; font-size: 14px; font-family: monospace;"
+                />
+                <div style="margin-top: 15px; display: flex; gap: 10px;">
+                    <button type="button" id="verificar-credencial-btn" class="btn-success" style="flex: 1;">
+                        <i class="fas fa-check-circle"></i> Verificar
+                    </button>
+                    <button type="button" id="verificar-credencial-cerrar-btn" class="btn-secondary" style="flex: 1;">
+                        <i class="fas fa-times"></i> Cerrar
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal de gestión de empleados -->
+    <div id="empleados-modal">
+        <div class="auth-container" style="max-width: 900px; max-height: 90vh; overflow-y: auto;">
+            <h2 id="empleados-title">Gestión de Empleados y Credenciales</h2>
+            <div style="display: flex; gap: 10px; margin-bottom: 20px;">
+                <button type="button" id="empleados-nuevo-btn" class="btn-success" style="flex: 1;">
+                    <i class="fas fa-user-plus"></i> Nuevo Empleado
                 </button>
+            </div>
+            <div id="empleados-lista" style="margin-top: 20px;">
+                <!-- Lista de empleados se cargará aquí -->
+            </div>
+            <div style="display: flex; gap: 10px; margin-top: 20px;">
+                <button type="button" id="empleados-generar-todos" class="btn-success" style="flex: 1;">
+                    <i class="fas fa-id-card"></i> Generar Todas las Credenciales
+                </button>
+                <button type="button" id="empleados-cerrar-btn" class="btn-secondary" style="flex: 1;">
+                    <i class="fas fa-times"></i> Cerrar
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal para nuevo empleado -->
+    <div id="nuevo-empleado-modal">
+        <div class="auth-container" style="max-width: 600px;">
+            <div id="nuevo-empleado-error" class="error-auth"></div>
+            <h2><i class="fas fa-user-plus"></i> Nuevo Empleado</h2>
+            <form id="nuevo-empleado-form">
+                <div class="form-group">
+                    <label for="nuevo-empleado-nombre">Nombre:</label>
+                    <input type="text" id="nuevo-empleado-nombre" required>
+                </div>
+                <div class="form-group">
+                    <label for="nuevo-empleado-apellido">Apellido:</label>
+                    <input type="text" id="nuevo-empleado-apellido" required>
+                </div>
+                <div class="form-group">
+                    <label for="nuevo-empleado-area">Área:</label>
+                    <select id="nuevo-empleado-area" required>
+                        <option value="">Seleccione un área</option>
+                        <option value="Administrativo">Administrativo</option>
+                        <option value="Operativo">Operativo</option>
+                        <option value="Ayudante">Ayudante</option>
+                        <option value="Monitorista">Monitorista</option>
+                        <option value="Montacarguista">Montacarguista</option>
+                        <option value="Almacén">Almacén</option>
+                        <option value="Vigilante Linda Vista">Vigilante Linda Vista</option>
+                        <option value="Sistemas">Sistemas</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="nuevo-empleado-hora-entrada">Hora de Entrada (HH:MM):</label>
+                    <input type="time" id="nuevo-empleado-hora-entrada" value="09:00" required>
+                </div>
+                <div class="form-group">
+                    <label for="nuevo-empleado-hora-salida">Hora de Salida (HH:MM):</label>
+                    <input type="time" id="nuevo-empleado-hora-salida" value="17:00" required>
+                </div>
+                <div class="form-group">
+                    <label for="nuevo-empleado-tolerancia">Tolerancia (minutos):</label>
+                    <input type="number" id="nuevo-empleado-tolerancia" value="10" min="0" max="60" required>
+                </div>
+                <div style="display: flex; gap: 10px; margin-top: 15px;">
+                    <button type="submit" class="btn-success" style="flex: 1;">
+                        <i class="fas fa-save"></i> Guardar
+                    </button>
+                    <button type="button" id="nuevo-empleado-cancel-btn" class="btn-secondary" style="flex: 1;">
+                        <i class="fas fa-times"></i> Cancelar
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal de configuración -->
+    <div id="config-modal">
+        <div class="auth-container" style="max-width: 500px;">
+            <div id="config-error" class="error-auth"></div>
+            <h2 id="config-title">Configuración del Sistema</h2>
+            <form id="config-form">
+                <div class="form-group">
+                    <label for="config-hora-inicio">Hora de inicio automático (HH:MM):</label>
+                    <input type="time" id="config-hora-inicio" required>
+                </div>
+                <div class="form-group">
+                    <label for="config-hora-cierre">Hora de cierre automático (HH:MM):</label>
+                    <input type="time" id="config-hora-cierre" required>
+                </div>
+                <div class="checkbox-group">
+                    <input type="checkbox" id="config-inicio-habilitado" checked>
+                    <label for="config-inicio-habilitado">Habilitar inicio automático</label>
+                </div>
+                <div class="checkbox-group">
+                    <input type="checkbox" id="config-cierre-habilitado" checked>
+                    <label for="config-cierre-habilitado">Habilitar cierre automático</label>
+                </div>
+                <div style="display: flex; gap: 10px; margin-top: 15px;">
+                    <button type="submit" class="btn-success" style="flex: 1;">
+                        <i class="fas fa-save"></i> Guardar
+                    </button>
+                    <button type="button" id="config-cancel-btn" class="btn-secondary" style="flex: 1;">
+                        <i class="fas fa-times"></i> Cancelar
+                    </button>
+                </div>
             </form>
         </div>
     </div>
 
     <script src="./renderer.js"></script>
-    <script src="https://unpkg.com/html5-qrcode"></script>
 </body>
 </html>
