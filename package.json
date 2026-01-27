@@ -1,7 +1,7 @@
 {
   "name": "app-asistencia",
   "version": "1.0.0",
-  "description": "",
+  "description": "Sistema de control de asistencia con credenciales digitales verificables",
   "main": "main.js",
   "scripts": {
     "start": "electron .",

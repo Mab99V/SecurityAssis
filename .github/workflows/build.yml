@@ -6,7 +6,7 @@ on:
 
 jobs:
   build:
-    runs-on: windows-latest
+    runs-on: windows-2022
 
     steps:
       - name: Checkout repository
@@ -18,13 +18,27 @@ jobs:
           node-version: '20'
           cache: 'npm'
 
+      # Python es requerido por node-gyp para compilar sqlite3
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      # Herramientas de compilación para sqlite3 (módulo nativo) en Windows
+      - name: Setup MSBuild
+        uses: microsoft/setup-msbuild@v2
+
       - name: Install dependencies
         run: npm install
+        env:
+          npm_config_msvs_version: '2022'
+          GYP_MSVS_VERSION: '2022'
 
       - name: Build application
         run: npm run build
         env:
           ELECTRON_BUILDER_ALLOW_UNRESOLVED_DEPENDENCIES: 'true'
+          npm_config_msvs_version: '2022'
 
       - name: Upload artifacts
         uses: actions/upload-artifact@v4
