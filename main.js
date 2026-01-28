@@ -165,36 +165,35 @@ async function generarCredencialPDF(empleado, filePath) {
       // Firmar el hash
       const firma = firmarHash(hash, privateKey);
       
-      // Crear token de verificación (JSON con hash y firma)
-      const tokenVerificacion = {
-        hash,
-        firma,
-        fecha_emision: fechaEmision,
-        emisor: ISSUER_NAME,
-        id_empleado: empleado.id
-      };
+      // Contenido del QR: solo el código del empleado (igual que el código de barras).
+      // Así el QR es simple, con pocos módulos y fácil de escanear como en credenciales estándar.
+      // La verificación ya acepta este código y busca al empleado.
+      const codigoQR = (empleado.qr_asignado || '').trim();
       
-      // Codificar token en Base64 para el QR
-      const tokenBase64 = Buffer.from(JSON.stringify(tokenVerificacion)).toString('base64');
-      
-      // Generar QR code de verificación
+      // Generar QR code de verificación (código corto = QR simple y legible)
       let qrCodeDataURL = null;
-      if (QRCode) {
+      if (QRCode && codigoQR) {
         try {
-          qrCodeDataURL = await QRCode.toDataURL(tokenBase64, {
-            errorCorrectionLevel: 'H',
+          qrCodeDataURL = await QRCode.toDataURL(codigoQR, {
+            errorCorrectionLevel: 'M',
             type: 'image/png',
-            width: 150,
-            margin: 1
+            width: 300,
+            margin: 4,
+            color: {
+              dark: '#000000',
+              light: '#ffffff'
+            }
           });
           console.log('[Credencial] QR code de verificación generado exitosamente');
         } catch (qrError) {
           console.warn('[Credencial] Error generando QR code, continuando sin QR:', qrError.message);
           qrCodeDataURL = null;
         }
-      } else {
+      } else if (!QRCode) {
         console.warn('[Credencial] Biblioteca qrcode no disponible. La credencial se generará sin QR de verificación.');
         console.warn('[Credencial] Para habilitar QR de verificación, ejecuta: npm install qrcode');
+      } else if (!codigoQR) {
+        console.warn('[Credencial] Empleado sin código asignado. La credencial se generará sin QR.');
       }
       
       // Continuar con la generación del PDF
@@ -316,23 +315,23 @@ async function generarCredencialPDF(empleado, filePath) {
       doc.rect(0, 0, 240, 380).fill('#E31837'); // Color rojo Heineken
       doc.rect(10, 10, 220, 360).fill('#FFFFFF'); // Área blanca
       
-      // QR Code de verificación en la segunda página
+      // QR Code de verificación en la segunda página (tamaño estándar para lectura fácil)
       if (qrCodeDataURL) {
         try {
           const qrImageBuffer = Buffer.from(qrCodeDataURL.split(',')[1], 'base64');
-          const anchoQR = 120; // Tamaño más grande en la segunda página
-          const altoQR = 120;
-          const yQR = 120; // Posición centrada verticalmente
-          // Posicionar QR code centrado en la segunda página
-          doc.image(qrImageBuffer, 60, yQR, { width: anchoQR, height: altoQR });
+          const anchoQR = 160; // Tamaño grande para lectura con cualquier lector
+          const altoQR = 160;
+          const yQR = 90; // Posición centrada verticalmente
+          const xQR = (240 - anchoQR) / 2; // Centrado horizontalmente
+          doc.image(qrImageBuffer, xQR, yQR, { width: anchoQR, height: altoQR });
           doc.fontSize(10)
              .fillColor('#000000')
              .font('Helvetica-Bold')
-             .text('QR Verificación', 20, yQR + altoQR + 15, { align: 'center', width: 200 });
+             .text('QR Verificación', 20, yQR + altoQR + 12, { align: 'center', width: 200 });
           doc.fontSize(8)
              .fillColor('#666666')
              .font('Helvetica')
-             .text('Escanea este código para verificar la autenticidad de la credencial', 20, yQR + altoQR + 35, { align: 'center', width: 200 });
+             .text('Escanea este código para verificar la autenticidad de la credencial', 20, yQR + altoQR + 28, { align: 'center', width: 200 });
           console.log('[Credencial] QR code agregado en la segunda página del PDF');
         } catch (error) {
           console.error('[Credencial] Error agregando QR de verificación al PDF:', error);
@@ -379,7 +378,8 @@ async function generarCredencialPDF(empleado, filePath) {
         console.log(`[Credencial] Credencial verificable generada exitosamente: ${filePath}`);
         console.log(`[Credencial] Hash: ${hash.substring(0, 16)}...`);
         console.log(`[Credencial] Tamaño del archivo: ${fs.existsSync(filePath) ? fs.statSync(filePath).size : 'N/A'} bytes`);
-        resolve({ hash, firma, tokenVerificacion, filePath });
+        const codigo = empleado && empleado.qr_asignado ? String(empleado.qr_asignado).trim() : null;
+        resolve({ hash, firma, codigoQR: codigo, filePath });
       });
       stream.on('error', (err) => {
         console.error('[Credencial] Error en stream del PDF:', err);
